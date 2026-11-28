@@ -20,9 +20,15 @@
 | T6 提案數據 | ⏳ 等 T2 實測 | 依規定只寫實測結果，現在沒有數據可寫 |
 | ＋RAG 法規問答 | ✅ 完成（檢索已實測；AI 改寫與生成尚未用真模型實測） | 見 §3.1 |
 | T5 部分：條號更正 | ✅ 依法規資料庫原文更正，**待姿穎複核** | 見 §5.4 |
+| U1 結果卡結論先行 | ✅ 完成 | 燈號＋結論＋一個主要行動 → 前 3 條主要原因（附出處）→ 完整明細收合；示範 A／B 結果與改版前快照相同 |
+| U2 核對答案樣式 | ✅ 完成 | AI 讀取後改成摘要清單，每欄標示「AI 讀到／照片中沒有看到／已手動修改」；`fieldSource` 已記錄，**計分未改** |
+| U3 手機一次一題 | ✅ 完成 | < 600px 一次一題、大按鈕、自動跳題；寬版維持列表 |
+| U4 AI 說明標示 | ✅ 完成 | 回答上方固定標示「僅供參考、以條文為準、不影響燈號」；引用可點；引用錯誤改為提示框 |
+| U5 字放大 | ✅ 完成 | 頁首切換，全頁約 1.25 倍；偏好存 localStorage |
 
 驗證方式：
-- `npm test`：32 項測試全部通過（規則 15、情境 2、評測計分 6、RAG 9）。
+- `npm test`：40 項測試全部通過（規則 15、情境 2、評測計分 6、RAG 9、介面 8）。介面測試含示範 A／B 的 `evaluate()` 快照比對（`tests/demo_snapshot.json`）。
+- 介面改版（U1–U5）另用 headless Chrome 比對改版前後：示範 A、示範 B、手動改文號三種情況的燈號、分數、判斷項目完全相同，沒有 console 錯誤。截圖在 `docs/screenshots/`，設計依據在 `docs/ui-design-rationale.md`。
 - 用 headless Chrome 把新舊兩版放在一起跑示範 A、示範 B，以及手動改文號三種情況。燈號、分數和每條判斷都一致，沒有 console 錯誤。只有日期不同，原因是修好了 v0.1 的一個 bug（見 §5.1）。
 
 ## 3. 用了什麼技術
@@ -70,10 +76,13 @@ src/rules.js        規則引擎（判）：FIELDS、QS、LAW、WEIGHTS、THRESH
 src/prompt.js       抽取提示詞（讀）：PROMPT、PROMPT_VERSION、cleanExtraction()
 src/laws.js         法條語料（RAG 知識庫）
 src/rag.js          RAG：tokenize、BM25 檢索、查詢改寫、提示詞、引用檢查
-src/app.js          介面：DOM、照片縮圖、呼叫 AI、示範資料、問法規
+src/demos.js        示範資料（虛構），抽成純資料以便快照測試
+src/view.js         結果卡呈現用純函式：燈號文字、主要原因、主要行動、引用切分
+src/app.js          介面：DOM、照片縮圖、呼叫 AI、核對清單、一次一題、問法規、字放大
 src/template.html   HTML＋CSS 外殼
 build.mjs           → dist/index.html（要發佈的就是這個）
-tests/              rules / scenarios / score 測試；scenarios.json 是情境表
+tests/              rules / scenarios / score / rag / view 測試；scenarios.json 是情境表
+docs/               介面設計依據、提案用截圖
 eval/               labels.csv（人工正解）、run.mjs、score.mjs、CHANGELOG.md、photos/（不進版控）
 index.v0.1.html     原始 MVP，留作對照
 ```
@@ -109,7 +118,7 @@ ANTHROPIC_API_KEY=... npm run eval:rag:rewrite   # 加量 LLM 改寫後的檢索
 
 ### 5.2 需要團隊決定（影響燈號）
 1. **單純逾期只到「需查證」(y)**：逾期 +3 分，沒到高風險的 5 分。如果團隊認為逾期勸募本身就該亮紅燈，要調高 `WEIGHTS.expired`（情境 S07）。
-2. **看不到 ≠ 沒標示**：照片拍糊、AI 讀不到的欄位，現在一律當「缺少標示」計分。只拍到團體名稱就會得 10 分以上，直接亮紅燈（情境 S20）。這對團體不公平，也會讓使用者誤以為有問題。建議在介面上區分「照片沒拍到」和「現場確認沒有標示」。
+2. **看不到 ≠ 沒標示**：照片拍糊、AI 讀不到的欄位，現在一律當「缺少標示」計分。只拍到團體名稱就會得 10 分以上，直接亮紅燈（情境 S20）。這對團體不公平，也會讓使用者誤以為有問題。建議在介面上區分「照片沒拍到」和「現場確認沒有標示」。U2 已在介面上分開顯示，並在程式裡記下每欄來源（`fieldSource`），但**計分還沒改**，等團隊決定。
 3. **只缺一項次要標示、名稱看不出是法人**：目前都還是低風險（S03、S12），請確認。
 
 ### 5.3 規則本身的限制
