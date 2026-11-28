@@ -104,4 +104,7 @@ npm run eval:score                         # 不呼叫 API，用快取結果重�
 2. **11/29 晚上**：依 `eval/report.md` 的錯誤類型改 `src/prompt.js`，版本號加一並寫進 CHANGELOG；決定 §5.2 的三件事，改 `WEIGHTS` 和 `scenarios.json`。
 3. **姿穎清單到了**：更新 `rules.js` 裡的 `ref`／`LAW` 文字和 HANDOFF 的計分表（T5）。
 4. **11/30**：用實測數據產出 `docs/metrics-summary.md`，搭配 Demo 腳本（示範 A → 示範 B → 一張實拍照片）（T6）。
-5. 改完重新 `node build.mjs`，把 `dist/index.html` 發佈回原本的 artifact。
+5. 改完重新 `node build.mjs`，把 `dist/index.html` 發佈回 artifact。
+
+> **Artifact 網址（v0.2）**：https://claude.ai/artifact/Fu3rx3kuyafnzG9gi5exKe （已宣告 `sample` 讀圖能力）。
+> HANDOFF 上原本那個網址（AtRrRDnSvsHicj5MAPFDSD）這個帳號打不開，可能在隊友的帳號底下，所以另外發佈了一個新的。
