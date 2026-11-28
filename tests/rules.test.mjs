@@ -85,7 +85,7 @@ test('每個判斷都附依據', () => {
 test('用語紅線：輸出不得出現「詐騙」字樣', () => {
   const r = evaluate({ org: '愛心救援', permit: '核准中', end: '2025-01-01' },
     { personal: 'yes', receipt: 'no', sealok: 'no', badge: 'no', letter: 'no', pressure: 'yes' }, ['許可文號為手寫'], TODAY);
-  for (const f of r.findings) assert.ok(!f.msg.includes('詐騙'), f.msg);
+  for (const f of r.findings) { assert.ok(!f.msg.includes('詐騙'), f.msg); assert.ok(!f.ref.includes('詐騙'), f.ref); }
 });
 
 test('燈號門檻 0–1 g、2–4 y、≥5 r', () => {

@@ -6,7 +6,9 @@
     "build": "node build.mjs",
     "test": "node --test",
     "eval": "node eval/run.mjs",
-    "eval:score": "node eval/run.mjs --score-only"
+    "eval:score": "node eval/run.mjs --score-only",
+    "eval:rag": "node eval/rag.mjs",
+    "eval:rag:rewrite": "node eval/rag.mjs --rewrite"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0"

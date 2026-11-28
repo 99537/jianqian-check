@@ -76,6 +76,19 @@ ul.find small{display:block;color:var(--mut);font-size:13px}
 .next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
 .next ol{margin:6px 0 0;padding-left:20px}
 .permit{font-weight:700;white-space:nowrap}
+.ask{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px}
+.ask-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{min-height:36px;font-size:14px;padding:4px 10px}
+.askrow{display:flex;gap:8px;margin-top:10px}
+.askrow input{flex:1;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+.ans{margin-top:12px;font-size:15px;white-space:pre-wrap}
+.ans:empty{display:none}
+.ans.warn{border-left:3px solid var(--amber);padding-left:10px}
+ol.src{margin:10px 0 0;padding-left:20px;font-size:14px}
+ol.src li{margin-top:6px}
+ol.src summary{cursor:pointer}
+ol.src p{margin:6px 0;white-space:pre-wrap;color:var(--mut)}
 /* 下方說明 */
 .alt{background:var(--panel)}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
@@ -135,6 +148,13 @@ footer{font-size:13px;color:var(--mut)}
         <li>捐款後索取收據，收據應記載許可文號、捐贈人、金額與日期。</li>
         <li>若疑似詐騙，撥打 165 反詐騙專線；疑似未經許可勸募，可向所在縣市社會局（處）反映。</li>
       </ol>
+    </div>
+    <div class="ask" id="askBox">
+      <div class="ask-h"><strong>問法規</strong><span class="note" style="margin:0">從《公益勸募條例》條文檢索後回答，不影響燈號</span></div>
+      <div class="chips" id="chips"></div>
+      <form class="askrow" id="askForm"><input id="askQ" maxlength="100" placeholder="例：可以轉帳到個人帳戶嗎？" aria-label="輸入法規問題" autocomplete="off"><button type="submit" id="askBtn">問</button></form>
+      <div class="ans" id="askAns" aria-live="polite"></div>
+      <ol class="src" id="askSrc"></ol>
     </div>
   </aside>
 </div></main>
