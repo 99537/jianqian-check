@@ -292,3 +292,13 @@ async function ask(q) {
   } finally { if (seq === askSeq) btn.disabled = false; }
 }
 renderChips();
+
+// ── 字放大（長輩友善）：偏好存在 localStorage，讀寫失敗就當作關閉 ──
+const BIG_KEY = 'jqcx-big';
+function setBig(on, save) {
+  document.documentElement.classList.toggle('big', on);
+  $('#bigBtn').setAttribute('aria-pressed', String(on));
+  if (save) { try { localStorage.setItem(BIG_KEY, on ? '1' : '0'); } catch (e) { /* 無法儲存就只在這次有效 */ } }
+}
+$('#bigBtn').onclick = () => setBig(!document.documentElement.classList.contains('big'), true);
+try { setBig(localStorage.getItem(BIG_KEY) === '1', false); } catch (e) { setBig(false, false); }

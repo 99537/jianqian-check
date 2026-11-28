@@ -19,6 +19,11 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.top{display:flex;justify-content:flex-end;margin:-8px 0 8px}
+#bigBtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* 字放大模式：全頁約 1.25 倍；結果卡只留第一層與主要原因 */
+html.big body{zoom:1.25}
+html.big #all,html.big #askBox{display:none}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 h1,h2,h3{font-family:"Noto Serif TC",serif;line-height:1.1;text-wrap:balance;margin:0}
@@ -151,6 +156,7 @@ footer{font-size:13px;color:var(--mut)}
 </head>
 <body>
 <header class="band"><div class="wrap">
+  <div class="top"><button class="ghost" id="bigBtn" type="button" aria-pressed="false">字放大</button></div>
   <h1>捐前查一下：街頭募款 30 秒查核</h1>
   <p class="lede">拍下募款箱或工作證，AI 讀出上面的標示，系統再依《公益勸募條例》與衛福部規範逐項比對，告訴你「資料齊不齊、期限過了沒、該去哪裡查」。結果只代表標示是否合規，不是對任何團體的指控。</p>
 </div></header>
@@ -1307,6 +1313,16 @@ async function ask(q) {
   } finally { if (seq === askSeq) btn.disabled = false; }
 }
 renderChips();
+
+// ── 字放大（長輩友善）：偏好存在 localStorage，讀寫失敗就當作關閉 ──
+const BIG_KEY = 'jqcx-big';
+function setBig(on, save) {
+  document.documentElement.classList.toggle('big', on);
+  $('#bigBtn').setAttribute('aria-pressed', String(on));
+  if (save) { try { localStorage.setItem(BIG_KEY, on ? '1' : '0'); } catch (e) { /* 無法儲存就只在這次有效 */ } }
+}
+$('#bigBtn').onclick = () => setBig(!document.documentElement.classList.contains('big'), true);
+try { setBig(localStorage.getItem(BIG_KEY) === '1', false); } catch (e) { setBig(false, false); }
 
 }
 </script>
