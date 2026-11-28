@@ -126,9 +126,15 @@ details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .ans{margin-top:12px;font-size:15px;white-space:pre-wrap}
 .ans:empty{display:none}
 .ans.warn{border-left:3px solid var(--amber);padding-left:10px}
+.aitag{margin:12px 0 0;padding:6px 10px;border-radius:6px;background:var(--panel);font-size:13px;color:var(--mut)}
+.alert{margin-top:10px;padding:10px 12px;border:2px solid var(--amber);border-radius:8px;font-size:14px;font-weight:500}
+.alert::before{content:"注意　";font-weight:700;color:var(--amber)}
+a.cite{display:inline-block;padding:0 2px;font-weight:500}
+ol.src li.flash{background:var(--panel);outline:2px solid var(--teal);outline-offset:2px;border-radius:4px;transition:background .3s}
+@media(pointer:coarse){a.cite{padding:10px 2px;margin:-10px 0}}
 ol.src{margin:10px 0 0;padding-left:20px;font-size:14px}
-ol.src li{margin-top:6px}
-ol.src summary{cursor:pointer}
+ol.src li{margin-top:0}
+ol.src summary{cursor:pointer;padding:10px 0}
 ol.src p{margin:6px 0;white-space:pre-wrap;color:var(--mut)}
 /* 下方說明 */
 .alt{background:var(--panel)}
@@ -208,7 +214,9 @@ footer{font-size:13px;color:var(--mut)}
       <div class="ask-h"><strong>問法規</strong><span class="note" style="margin:0">從《公益勸募條例》條文檢索後回答，不影響燈號</span></div>
       <div class="chips" id="chips"></div>
       <form class="askrow" id="askForm"><input id="askQ" maxlength="100" placeholder="例：可以轉帳到個人帳戶嗎？" aria-label="輸入法規問題" autocomplete="off"><button type="submit" id="askBtn">問</button></form>
+      <p class="aitag" id="askTag" hidden></p>
       <div class="ans" id="askAns" aria-live="polite"></div>
+      <div class="alert" id="askWarn" role="alert" hidden></div>
       <ol class="src" id="askSrc"></ol>
     </div>
   </aside>
@@ -988,6 +996,23 @@ function primaryAction(level, permit) {
   return null;
 }
 
+// 把回答切成文字段與引用段，讓介面用 DOM 節點組回去（AI 文字一律當純文字，不經 innerHTML）
+function splitCitations(text) {
+  const out = [], re = /\[((?:條例|細則)第[0-9]+條)\]/g;
+  let last = 0, m;
+  const str = String(text ?? '');
+  while ((m = re.exec(str))) {
+    if (m.index > last) out.push({ text: str.slice(last, m.index) });
+    out.push({ cite: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < str.length) out.push({ text: str.slice(last) });
+  return out;
+}
+
+const AI_TAG = 'AI 白話說明，僅供參考，以下方條文原文為準；不影響查核燈號。';
+const SRC_TAG = '以下為相關條文原文，僅供參考；不影響查核燈號。';
+
 // ── src/app.js ──
 // 介面層：只負責 DOM、照片處理與呼叫 AI；判斷一律交給 rules.js 的 evaluate()。
 
@@ -1230,33 +1255,55 @@ function renderChips() {
 $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('#askQ').value = b.textContent; ask(b.textContent); } });
 $('#askForm').addEventListener('submit', e => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) ask(q); });
 
-let askSeq = 0;
+let askSeq = 0, srcByTag = new Map();
+const tagLine = t => { const el = $('#askTag'); el.textContent = t || ''; el.hidden = !t; };
+const warn = t => { const el = $('#askWarn'); el.textContent = t || ''; el.hidden = !t; };
+function jumpTo(tag) {
+  const li = srcByTag.get(tag); if (!li) return;
+  li.querySelector('details').open = true;
+  li.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  li.querySelector('summary').focus({ preventScroll: true });
+  li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600);
+}
+// 回答組成：文字用 text node；[條例第N條] 若在檢索結果中，變成可點的錨點
+function renderAnswer(el, text) {
+  el.textContent = '';
+  for (const part of splitCitations(text)) {
+    if (part.text) { el.append(part.text); continue; }
+    if (!srcByTag.has(part.cite)) { el.append(`[${part.cite}]`); continue; }
+    const a = document.createElement('a');
+    a.className = 'cite'; a.href = '#askSrc'; a.textContent = `[${part.cite}]`;
+    a.setAttribute('aria-label', `看${part.cite}原文`);
+    a.addEventListener('click', e => { e.preventDefault(); jumpTo(part.cite); });
+    el.append(a);
+  }
+}
 async function ask(q) {
   const seq = ++askSeq, ans = $('#askAns'), btn = $('#askBtn');
-  ans.className = 'ans'; ans.textContent = '檢索條文中…'; $('#askSrc').innerHTML = ''; btn.disabled = true;
+  ans.className = 'ans'; ans.textContent = '檢索條文中…'; $('#askSrc').innerHTML = ''; srcByTag = new Map(); tagLine(''); warn(''); btn.disabled = true;
   try {
     let rewrite = '';
     if (sampler) { try { rewrite = parseRewrite((await sampler(rewritePrompt(q), { modelTier: 'quick' })).text); } catch (e) { rewrite = ''; } }
     if (seq !== askSeq) return;
     const hits = searchWithRewrite(LAW_INDEX, q, rewrite, 4);
     $('#askSrc').innerHTML = hits.map(h => `<li><details><summary>《${esc(h.doc.law)}》${esc(h.doc.article)}</summary><p>${esc(h.doc.text)}</p><a href="${esc(h.doc.url)}" target="_blank" rel="noopener">全國法規資料庫原文</a></details></li>`).join('');
+    [...$('#askSrc').children].forEach((li, i) => srcByTag.set(citeTag(hits[i].doc), li));
     if (!hits.length) { ans.textContent = '找不到相關條文，建議向所在縣市社會局（處）詢問。'; return; }
-    if (!sampler) { ans.textContent = '此檢視無法使用 AI 生成回答，以下是檢索到的相關條文，點開可看原文。'; return; }
-    ans.textContent = '依條文整理回答中…';
+    if (!sampler) { tagLine(SRC_TAG); ans.textContent = '此檢視無法使用 AI 生成白話說明，點開下方條文可看原文。'; return; }
+    tagLine(AI_TAG);
+    ans.textContent = '依條文整理說明中…';
     const context = lastFindings.map(f => f.msg);
     const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = text; } });
     if (seq !== askSeq) return;
-    ans.textContent = r.text;
+    renderAnswer(ans, r.text);
     const c = checkCitations(r.text, hits);
-    if (!c.ok) {
-      ans.classList.add('warn');
-      ans.textContent += `\n\n⚠ 這段回答${c.unknown.length ? `引用了未檢索到的條文（${c.unknown.join('、')}）` : '沒有標出條文依據'}，請以下方條文原文為準。`;
-    }
+    if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
   } catch (e) {
     if (seq !== askSeq) return;
     const code = e && e.code;
-    ans.className = 'ans warn';
-    ans.textContent = code === 'not_granted' ? '未授權使用 AI，請直接閱讀下方條文。' : code === 'rate_limited' ? '使用太頻繁，請稍後再試；下方條文仍可閱讀。' : 'AI 回答失敗，請直接閱讀下方條文。';
+    tagLine(srcByTag.size ? SRC_TAG : '');
+    ans.textContent = '';
+    warn(code === 'not_granted' ? '未授權使用 AI，請直接閱讀下方條文。' : code === 'rate_limited' ? '使用太頻繁，請稍後再試；下方條文仍可閱讀。' : 'AI 說明失敗，請直接閱讀下方條文。');
   } finally { if (seq === askSeq) btn.disabled = false; }
 }
 renderChips();

@@ -3,8 +3,8 @@ import { FIELDS, QS, LAW, THRESHOLDS, evaluate } from './rules.js';
 import { PROMPT, cleanExtraction, parseModelJSON } from './prompt.js';
 import { LAW_DOCS } from './laws.js';
 import { demoData } from './demos.js';
-import { LEVEL_TEXT, topReasons, primaryAction } from './view.js';
-import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite } from './rag.js';
+import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG } from './view.js';
+import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite, citeTag } from './rag.js';
 
 const $ = s => document.querySelector(s);
 $('#lawRows').innerHTML = LAW.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
@@ -240,33 +240,55 @@ function renderChips() {
 $('#chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { $('#askQ').value = b.textContent; ask(b.textContent); } });
 $('#askForm').addEventListener('submit', e => { e.preventDefault(); const q = $('#askQ').value.trim(); if (q) ask(q); });
 
-let askSeq = 0;
+let askSeq = 0, srcByTag = new Map();
+const tagLine = t => { const el = $('#askTag'); el.textContent = t || ''; el.hidden = !t; };
+const warn = t => { const el = $('#askWarn'); el.textContent = t || ''; el.hidden = !t; };
+function jumpTo(tag) {
+  const li = srcByTag.get(tag); if (!li) return;
+  li.querySelector('details').open = true;
+  li.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  li.querySelector('summary').focus({ preventScroll: true });
+  li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600);
+}
+// 回答組成：文字用 text node；[條例第N條] 若在檢索結果中，變成可點的錨點
+function renderAnswer(el, text) {
+  el.textContent = '';
+  for (const part of splitCitations(text)) {
+    if (part.text) { el.append(part.text); continue; }
+    if (!srcByTag.has(part.cite)) { el.append(`[${part.cite}]`); continue; }
+    const a = document.createElement('a');
+    a.className = 'cite'; a.href = '#askSrc'; a.textContent = `[${part.cite}]`;
+    a.setAttribute('aria-label', `看${part.cite}原文`);
+    a.addEventListener('click', e => { e.preventDefault(); jumpTo(part.cite); });
+    el.append(a);
+  }
+}
 async function ask(q) {
   const seq = ++askSeq, ans = $('#askAns'), btn = $('#askBtn');
-  ans.className = 'ans'; ans.textContent = '檢索條文中…'; $('#askSrc').innerHTML = ''; btn.disabled = true;
+  ans.className = 'ans'; ans.textContent = '檢索條文中…'; $('#askSrc').innerHTML = ''; srcByTag = new Map(); tagLine(''); warn(''); btn.disabled = true;
   try {
     let rewrite = '';
     if (sampler) { try { rewrite = parseRewrite((await sampler(rewritePrompt(q), { modelTier: 'quick' })).text); } catch (e) { rewrite = ''; } }
     if (seq !== askSeq) return;
     const hits = searchWithRewrite(LAW_INDEX, q, rewrite, 4);
     $('#askSrc').innerHTML = hits.map(h => `<li><details><summary>《${esc(h.doc.law)}》${esc(h.doc.article)}</summary><p>${esc(h.doc.text)}</p><a href="${esc(h.doc.url)}" target="_blank" rel="noopener">全國法規資料庫原文</a></details></li>`).join('');
+    [...$('#askSrc').children].forEach((li, i) => srcByTag.set(citeTag(hits[i].doc), li));
     if (!hits.length) { ans.textContent = '找不到相關條文，建議向所在縣市社會局（處）詢問。'; return; }
-    if (!sampler) { ans.textContent = '此檢視無法使用 AI 生成回答，以下是檢索到的相關條文，點開可看原文。'; return; }
-    ans.textContent = '依條文整理回答中…';
+    if (!sampler) { tagLine(SRC_TAG); ans.textContent = '此檢視無法使用 AI 生成白話說明，點開下方條文可看原文。'; return; }
+    tagLine(AI_TAG);
+    ans.textContent = '依條文整理說明中…';
     const context = lastFindings.map(f => f.msg);
     const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = text; } });
     if (seq !== askSeq) return;
-    ans.textContent = r.text;
+    renderAnswer(ans, r.text);
     const c = checkCitations(r.text, hits);
-    if (!c.ok) {
-      ans.classList.add('warn');
-      ans.textContent += `\n\n⚠ 這段回答${c.unknown.length ? `引用了未檢索到的條文（${c.unknown.join('、')}）` : '沒有標出條文依據'}，請以下方條文原文為準。`;
-    }
+    if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
   } catch (e) {
     if (seq !== askSeq) return;
     const code = e && e.code;
-    ans.className = 'ans warn';
-    ans.textContent = code === 'not_granted' ? '未授權使用 AI，請直接閱讀下方條文。' : code === 'rate_limited' ? '使用太頻繁，請稍後再試；下方條文仍可閱讀。' : 'AI 回答失敗，請直接閱讀下方條文。';
+    tagLine(srcByTag.size ? SRC_TAG : '');
+    ans.textContent = '';
+    warn(code === 'not_granted' ? '未授權使用 AI，請直接閱讀下方條文。' : code === 'rate_limited' ? '使用太頻繁，請稍後再試；下方條文仍可閱讀。' : 'AI 說明失敗，請直接閱讀下方條文。');
   } finally { if (seq === askSeq) btn.disabled = false; }
 }
 renderChips();

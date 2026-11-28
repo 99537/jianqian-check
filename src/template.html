@@ -126,9 +126,15 @@ details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .ans{margin-top:12px;font-size:15px;white-space:pre-wrap}
 .ans:empty{display:none}
 .ans.warn{border-left:3px solid var(--amber);padding-left:10px}
+.aitag{margin:12px 0 0;padding:6px 10px;border-radius:6px;background:var(--panel);font-size:13px;color:var(--mut)}
+.alert{margin-top:10px;padding:10px 12px;border:2px solid var(--amber);border-radius:8px;font-size:14px;font-weight:500}
+.alert::before{content:"注意　";font-weight:700;color:var(--amber)}
+a.cite{display:inline-block;padding:0 2px;font-weight:500}
+ol.src li.flash{background:var(--panel);outline:2px solid var(--teal);outline-offset:2px;border-radius:4px;transition:background .3s}
+@media(pointer:coarse){a.cite{padding:10px 2px;margin:-10px 0}}
 ol.src{margin:10px 0 0;padding-left:20px;font-size:14px}
-ol.src li{margin-top:6px}
-ol.src summary{cursor:pointer}
+ol.src li{margin-top:0}
+ol.src summary{cursor:pointer;padding:10px 0}
 ol.src p{margin:6px 0;white-space:pre-wrap;color:var(--mut)}
 /* 下方說明 */
 .alt{background:var(--panel)}
@@ -208,7 +214,9 @@ footer{font-size:13px;color:var(--mut)}
       <div class="ask-h"><strong>問法規</strong><span class="note" style="margin:0">從《公益勸募條例》條文檢索後回答，不影響燈號</span></div>
       <div class="chips" id="chips"></div>
       <form class="askrow" id="askForm"><input id="askQ" maxlength="100" placeholder="例：可以轉帳到個人帳戶嗎？" aria-label="輸入法規問題" autocomplete="off"><button type="submit" id="askBtn">問</button></form>
+      <p class="aitag" id="askTag" hidden></p>
       <div class="ans" id="askAns" aria-live="polite"></div>
+      <div class="alert" id="askWarn" role="alert" hidden></div>
       <ol class="src" id="askSrc"></ol>
     </div>
   </aside>

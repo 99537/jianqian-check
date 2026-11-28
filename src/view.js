@@ -27,3 +27,20 @@ export function primaryAction(level, permit) {
   if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: SASW_URL, copy: hasPermit, hint };
   return null;
 }
+
+// 把回答切成文字段與引用段，讓介面用 DOM 節點組回去（AI 文字一律當純文字，不經 innerHTML）
+export function splitCitations(text) {
+  const out = [], re = /\[((?:條例|細則)第[0-9]+條)\]/g;
+  let last = 0, m;
+  const str = String(text ?? '');
+  while ((m = re.exec(str))) {
+    if (m.index > last) out.push({ text: str.slice(last, m.index) });
+    out.push({ cite: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < str.length) out.push({ text: str.slice(last) });
+  return out;
+}
+
+export const AI_TAG = 'AI 白話說明，僅供參考，以下方條文原文為準；不影響查核燈號。';
+export const SRC_TAG = '以下為相關條文原文，僅供參考；不影響查核燈號。';

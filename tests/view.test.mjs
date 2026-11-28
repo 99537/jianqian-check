@@ -50,3 +50,15 @@ test('用語紅線：介面文字不出現「詐騙」（既有 165 那句除外
     assert.deepEqual(lines, [], p);
   }
 });
+
+import { splitCitations, AI_TAG, SRC_TAG } from '../src/view.js';
+test('splitCitations：切出引用，其餘保持原文', () => {
+  assert.deepEqual(splitCitations('應開立專戶[條例第13條]，並開收據 [細則第9條]。'), [
+    { text: '應開立專戶' }, { cite: '條例第13條' }, { text: '，並開收據 ' }, { cite: '細則第9條' }, { text: '。' }]);
+  assert.deepEqual(splitCitations('<b>x</b>'), [{ text: '<b>x</b>' }]);
+  assert.deepEqual(splitCitations(''), []);
+});
+test('AI 說明標示：寫明僅供參考、以條文為準、不影響燈號', () => {
+  for (const t of [AI_TAG, SRC_TAG]) { assert.match(t, /參考/); assert.match(t, /不影響查核燈號/); }
+  assert.match(AI_TAG, /AI/);
+});
