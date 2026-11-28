@@ -73,6 +73,16 @@ ul.find li{padding:9px 0 9px 26px;border-top:1px dashed var(--line);position:rel
 ul.find li::before{content:"";position:absolute;left:4px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--mut)}
 ul.find li.bad::before{background:var(--red)}ul.find li.warn::before{background:var(--amber)}ul.find li.ok::before{background:var(--green)}
 ul.find small{display:block;color:var(--mut);font-size:13px}
+.act{margin-top:14px}
+.act .btn{width:100%;justify-content:center;min-height:48px;font-weight:700}
+.act.r .btn{background:var(--red);border-color:var(--red)}
+.act .note:empty{display:none}
+.reasons{margin-top:14px}
+.reasons h4{margin:0;font-size:15px}
+.reasons ul.find{margin-top:4px}
+details.all{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
+@media(max-width:420px){.stamp{width:96px;height:96px;font-size:15px}.verdict{font-size:21px}.sheet{padding:16px}}
 .next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
 .next ol{margin:6px 0 0;padding-left:20px}
 .permit{font-weight:700;white-space:nowrap}
@@ -133,15 +143,25 @@ footer{font-size:13px;color:var(--mut)}
     </div>
   </section>
 
-  <aside class="sheet" aria-live="polite">
-    <div class="sheet-h">
-      <div><div class="note">查核結果</div><div class="verdict" id="verdict">等待資料</div><div id="summary" class="note" style="font-size:15px">上傳照片或填寫左側欄位，結果會即時更新。</div></div>
-      <div class="stamp" id="stamp">未判定<span>— —</span></div>
+  <aside class="sheet" id="sheet" aria-labelledby="verdict">
+    <div aria-live="polite" aria-atomic="true">
+      <div class="sheet-h">
+        <div><div class="note">查核結果</div><div class="verdict" id="verdict">等待資料</div><div id="summary" class="note" style="font-size:15px">上傳照片或填寫左側欄位，結果會即時更新。</div></div>
+        <div class="stamp" id="stamp">未判定<span>— —</span></div>
+      </div>
     </div>
-    <div class="meter"><i id="bar"></i></div>
-    <div class="note" id="scoreTxt">風險分數 0</div>
-    <ul class="find" id="find"></ul>
-    <div class="next">
+    <div class="act" id="act" hidden><a class="btn" id="primary" href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener"></a><p class="note" id="actHint"></p></div>
+    <div class="reasons" id="reasonsBox" hidden>
+      <h4>主要原因</h4>
+      <ul class="find" id="reasons"></ul>
+    </div>
+    <details class="all" id="all" hidden>
+      <summary id="allSum">看全部檢查</summary>
+      <div class="meter"><i id="bar"></i></div>
+      <div class="note" id="scoreTxt">風險分數 0</div>
+      <ul class="find" id="find"></ul>
+    </details>
+    <div class="next" id="next" tabindex="-1">
       <strong>下一步</strong>
       <ol>
         <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const ORDER = ['src/rules.js', 'src/prompt.js', 'src/laws.js', 'src/rag.js', 'src/app.js']; // 依相依順序
+const ORDER = ['src/rules.js', 'src/prompt.js', 'src/laws.js', 'src/rag.js', 'src/demos.js', 'src/view.js', 'src/app.js']; // 依相依順序
 
 // 去掉 ES module 語法：import 整行刪除、行首 export 關鍵字移除
 export function stripModule(code) {

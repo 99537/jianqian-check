@@ -73,6 +73,16 @@ ul.find li{padding:9px 0 9px 26px;border-top:1px dashed var(--line);position:rel
 ul.find li::before{content:"";position:absolute;left:4px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--mut)}
 ul.find li.bad::before{background:var(--red)}ul.find li.warn::before{background:var(--amber)}ul.find li.ok::before{background:var(--green)}
 ul.find small{display:block;color:var(--mut);font-size:13px}
+.act{margin-top:14px}
+.act .btn{width:100%;justify-content:center;min-height:48px;font-weight:700}
+.act.r .btn{background:var(--red);border-color:var(--red)}
+.act .note:empty{display:none}
+.reasons{margin-top:14px}
+.reasons h4{margin:0;font-size:15px}
+.reasons ul.find{margin-top:4px}
+details.all{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
+@media(max-width:420px){.stamp{width:96px;height:96px;font-size:15px}.verdict{font-size:21px}.sheet{padding:16px}}
 .next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
 .next ol{margin:6px 0 0;padding-left:20px}
 .permit{font-weight:700;white-space:nowrap}
@@ -133,15 +143,25 @@ footer{font-size:13px;color:var(--mut)}
     </div>
   </section>
 
-  <aside class="sheet" aria-live="polite">
-    <div class="sheet-h">
-      <div><div class="note">查核結果</div><div class="verdict" id="verdict">等待資料</div><div id="summary" class="note" style="font-size:15px">上傳照片或填寫左側欄位，結果會即時更新。</div></div>
-      <div class="stamp" id="stamp">未判定<span>— —</span></div>
+  <aside class="sheet" id="sheet" aria-labelledby="verdict">
+    <div aria-live="polite" aria-atomic="true">
+      <div class="sheet-h">
+        <div><div class="note">查核結果</div><div class="verdict" id="verdict">等待資料</div><div id="summary" class="note" style="font-size:15px">上傳照片或填寫左側欄位，結果會即時更新。</div></div>
+        <div class="stamp" id="stamp">未判定<span>— —</span></div>
+      </div>
     </div>
-    <div class="meter"><i id="bar"></i></div>
-    <div class="note" id="scoreTxt">風險分數 0</div>
-    <ul class="find" id="find"></ul>
-    <div class="next">
+    <div class="act" id="act" hidden><a class="btn" id="primary" href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener"></a><p class="note" id="actHint"></p></div>
+    <div class="reasons" id="reasonsBox" hidden>
+      <h4>主要原因</h4>
+      <ul class="find" id="reasons"></ul>
+    </div>
+    <details class="all" id="all" hidden>
+      <summary id="allSum">看全部檢查</summary>
+      <div class="meter"><i id="bar"></i></div>
+      <div class="note" id="scoreTxt">風險分數 0</div>
+      <ul class="find" id="find"></ul>
+    </details>
+    <div class="next" id="next" tabindex="-1">
       <strong>下一步</strong>
       <ol>
         <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
@@ -885,8 +905,58 @@ function searchWithRewrite(index, question, rewrite, k = 4) {
   return search(index, question + ' ' + rewrite, k);
 }
 
+// ── src/demos.js ──
+// 示範資料（虛構）。抽成純資料，讓測試可以固定日期對 evaluate() 做快照比對。
+
+function demoData(which, now = new Date()) {
+  const y = now.getFullYear();
+  if (which === 'A') return {
+    answers: { personal: 'no', receipt: 'yes', sealok: 'yes', badge: 'yes', letter: 'yes', pressure: 'no' },
+    fields: { org: '財團法人台灣示範兒童關懷基金會', activity: '2026 偏鄉孩童課後陪伴計畫', permit: '衛部救字第1151369999號', start: toISODate(new Date(y, 0, 1)), end: toISODate(new Date(y, 11, 31)), phone: '(02)2345-6789', address: '臺北市中正區示範路1號', boxno: 'A-0123', seal: '115.11.01 No.004512' },
+    visual_flags: [],
+  };
+  return {
+    answers: { personal: 'yes', receipt: 'no', sealok: 'no', badge: 'no', letter: 'na', pressure: 'yes' },
+    fields: { org: '愛心流浪動物救援', activity: '', permit: '核准中', start: '', end: toISODate(new Date(y - 1, 5, 30)), phone: '0912-345-678', address: '', boxno: '', seal: '' },
+    visual_flags: ['許可文號為手寫'],
+  };
+}
+
+// ── src/view.js ──
+// 結果卡的純函式：只決定「怎麼呈現」，不改 evaluate() 的分數與燈號。
+const SASW_URL = 'https://sasw.mohw.gov.tw/app39/';
+
+// 燈號文字：每個燈號都有文字，不只靠顏色辨識
+const LEVEL_TEXT = {
+  g: { tag: '低風險', verdict: '標示大致齊全', summary: '標示與現場狀況未見明顯異常，捐款前仍建議花 30 秒上網核對文號。' },
+  y: { tag: '需查證', verdict: '資訊不完整，先查證', summary: '有部分標示缺漏或狀況不明，建議先查官方系統再決定。' },
+  r: { tag: '高風險', verdict: '多項不符，建議暫緩', summary: '多項必要條件不符，建議先不要捐，並依下方方式查證或反映。' },
+};
+
+// 主要原因：只取「不符」「注意」，依分數由高到低取前 n 條；同分保留原本順序（不符在前）
+function topReasons(findings, n = 3) {
+  return findings
+    .map((f, i) => ({ f, i }))
+    .filter(x => x.f.cls !== 'ok')
+    .sort((a, b) => b.f.w - a.f.w || a.i - b.i)
+    .slice(0, n)
+    .map(x => x.f);
+}
+
+// 主要行動：依燈號給一個按鈕
+function primaryAction(level, permit) {
+  const hasPermit = !!String(permit || '').trim();
+  const hint = hasPermit ? '' : '沒有讀到許可文號，請到系統用團體名稱查。';
+  if (level === 'r') return { kind: 'scroll', label: '暫緩捐款，看怎麼處理', href: '#next', hint: '' };
+  if (level === 'g') return { kind: 'link', label: '查官方紀錄再捐', href: SASW_URL, copy: hasPermit, hint };
+  if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: SASW_URL, copy: hasPermit, hint };
+  return null;
+}
+
 // ── src/app.js ──
 // 介面層：只負責 DOM、照片處理與呼叫 AI；判斷一律交給 rules.js 的 evaluate()。
+
+
 
 
 
@@ -917,38 +987,60 @@ function update() {
   render(r.level ? { ...r, p: fields.permit } : null);
 }
 
+const li = f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`;
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let action = null;
 function render(r) {
   const st = $('#stamp'), bar = $('#bar');
-  if (!r) { st.className = 'stamp'; st.innerHTML = '未判定<span>— —</span>'; $('#verdict').textContent = '等待資料'; $('#summary').textContent = '上傳照片或填寫左側欄位，結果會即時更新。'; bar.style.width = '0'; $('#scoreTxt').textContent = '風險分數 0'; $('#find').innerHTML = ''; $('#permitShow').textContent = ''; return; }
-  const lv = r.level;
-  const T = {
-    g: ['標示大致齊全', '低風險', '標示與現場狀況未見明顯異常，捐款前仍建議花 30 秒上網核對文號。'],
-    y: ['資訊不完整，先查證', '需查證', '有部分標示缺漏或狀況不明，建議先查官方系統再決定。'],
-    r: ['多項不符，建議暫緩', '高風險', '多項必要條件不符，建議先不要捐，並依下方方式查證或反映。'],
-  }[lv];
-  const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T[1]}<span>分數 ${r.score}</span>`;
-  if (prev !== st.className) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
-  $('#verdict').textContent = T[0]; $('#summary').textContent = T[2];
+  if (!r) {
+    st.className = 'stamp'; st.innerHTML = '未判定<span>— —</span>'; $('#verdict').textContent = '等待資料'; $('#summary').textContent = '上傳照片或填寫左側欄位，結果會即時更新。';
+    bar.style.width = '0'; $('#scoreTxt').textContent = '風險分數 0'; $('#find').innerHTML = ''; $('#permitShow').textContent = '';
+    $('#act').hidden = $('#reasonsBox').hidden = $('#all').hidden = true; action = null; return;
+  }
+  const lv = r.level, T = LEVEL_TEXT[lv];
+  // 第一層：燈號＋結論＋一個主要行動
+  const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T.tag}<span>分數 ${r.score}</span>`;
+  if (prev !== st.className && !reduceMotion()) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
+  $('#verdict').textContent = T.verdict; $('#summary').textContent = T.summary;
+  action = primaryAction(lv, r.p);
+  const pa = $('#primary');
+  pa.textContent = action.label; pa.href = action.href;
+  if (action.kind === 'link') { pa.target = '_blank'; pa.rel = 'noopener'; } else { pa.removeAttribute('target'); pa.removeAttribute('rel'); }
+  $('#act').className = 'act ' + lv; $('#act').hidden = false;
+  $('#actHint').textContent = action.hint || (action.copy ? '點按鈕會先幫你複製許可文號，到系統貼上即可查詢。' : '');
+  // 第二層：主要原因（最多 3 條，附出處）
+  const top = topReasons(r.findings);
+  $('#reasons').innerHTML = top.map(li).join('');
+  $('#reasonsBox').hidden = !top.length;
+  // 第三層：完整明細（預設收合）
+  $('#all').hidden = false;
+  $('#allSum').textContent = `看全部 ${r.findings.length} 項檢查與風險分數`;
   bar.style.width = Math.min(100, r.score / 12 * 100) + '%'; bar.style.background = `var(--${lv === 'g' ? 'green' : lv === 'y' ? 'amber' : 'red'})`;
   $('#scoreTxt').textContent = `風險分數 ${r.score}（0–${THRESHOLDS.G_MAX} 低、${THRESHOLDS.G_MAX + 1}–${THRESHOLDS.Y_MAX} 需查證、${THRESHOLDS.Y_MAX + 1} 以上高）`;
-  $('#find').innerHTML = r.findings.map(f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`).join('');
+  $('#find').innerHTML = r.findings.map(li).join('');
   $('#permitShow').innerHTML = r.p ? `「<span class="permit">${esc(r.p)}</span>」` : '';
 }
+$('#primary').addEventListener('click', async e => {
+  if (!action) return;
+  if (action.kind === 'scroll') {
+    e.preventDefault();
+    $('#next').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); $('#next').focus({ preventScroll: true });
+  } else if (action.copy) {
+    try { await navigator.clipboard.writeText(val('permit')); status('已複製許可文號，到官方系統貼上即可查詢。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
+  }
+});
 document.addEventListener('input', update); document.addEventListener('change', update);
 
 function fill(o) { for (const f of FIELDS) $('#f_' + f.k).value = o[f.k] || ''; visualFlags = o.visual_flags || []; update(); }
 function setQ(o) { for (const q of QS) { const el = document.querySelector(`input[name="q_${q.k}"][value="${o[q.k] || 'na'}"]`); if (el) el.checked = true; } }
-const now = new Date();
-$('#demoA').onclick = () => {
-  setQ({ personal: 'no', receipt: 'yes', sealok: 'yes', badge: 'yes', letter: 'yes', pressure: 'no' });
-  fill({ org: '財團法人台灣示範兒童關懷基金會', activity: '2026 偏鄉孩童課後陪伴計畫', permit: '衛部救字第1151369999號', start: toISODate(new Date(now.getFullYear(), 0, 1)), end: toISODate(new Date(now.getFullYear(), 11, 31)), phone: '(02)2345-6789', address: '臺北市中正區示範路1號', boxno: 'A-0123', seal: '115.11.01 No.004512' });
-  status('已載入示範資料（虛構）。');
-};
-$('#demoB').onclick = () => {
-  setQ({ personal: 'yes', receipt: 'no', sealok: 'no', badge: 'no', letter: 'na', pressure: 'yes' });
-  fill({ org: '愛心流浪動物救援', activity: '', permit: '核准中', start: '', end: toISODate(new Date(now.getFullYear() - 1, 5, 30)), phone: '0912-345-678', address: '', boxno: '', seal: '', visual_flags: ['許可文號為手寫'] });
-  status('已載入可疑情境示範（虛構）。');
-};
+function loadDemo(w, msg) {
+  const d = demoData(w, new Date());
+  setQ(d.answers); fill({ ...d.fields, visual_flags: d.visual_flags });
+  status(msg);
+  if (matchMedia('(max-width: 860px)').matches) $('#sheet').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+}
+$('#demoA').onclick = () => loadDemo('A', '已載入示範資料（虛構）。');
+$('#demoB').onclick = () => loadDemo('B', '已載入可疑情境示範（虛構）。');
 
 let files = [];
 const status = (m, err) => { const s = $('#status'); s.textContent = m; s.className = 'status' + (err ? ' err' : ''); };

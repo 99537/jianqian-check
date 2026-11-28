@@ -1,7 +1,9 @@
 // 介面層：只負責 DOM、照片處理與呼叫 AI；判斷一律交給 rules.js 的 evaluate()。
-import { FIELDS, QS, LAW, THRESHOLDS, evaluate, toISODate } from './rules.js';
+import { FIELDS, QS, LAW, THRESHOLDS, evaluate } from './rules.js';
 import { PROMPT, cleanExtraction, parseModelJSON } from './prompt.js';
 import { LAW_DOCS } from './laws.js';
+import { demoData } from './demos.js';
+import { LEVEL_TEXT, topReasons, primaryAction } from './view.js';
 import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite } from './rag.js';
 
 const $ = s => document.querySelector(s);
@@ -30,38 +32,60 @@ function update() {
   render(r.level ? { ...r, p: fields.permit } : null);
 }
 
+const li = f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`;
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let action = null;
 function render(r) {
   const st = $('#stamp'), bar = $('#bar');
-  if (!r) { st.className = 'stamp'; st.innerHTML = '未判定<span>— —</span>'; $('#verdict').textContent = '等待資料'; $('#summary').textContent = '上傳照片或填寫左側欄位，結果會即時更新。'; bar.style.width = '0'; $('#scoreTxt').textContent = '風險分數 0'; $('#find').innerHTML = ''; $('#permitShow').textContent = ''; return; }
-  const lv = r.level;
-  const T = {
-    g: ['標示大致齊全', '低風險', '標示與現場狀況未見明顯異常，捐款前仍建議花 30 秒上網核對文號。'],
-    y: ['資訊不完整，先查證', '需查證', '有部分標示缺漏或狀況不明，建議先查官方系統再決定。'],
-    r: ['多項不符，建議暫緩', '高風險', '多項必要條件不符，建議先不要捐，並依下方方式查證或反映。'],
-  }[lv];
-  const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T[1]}<span>分數 ${r.score}</span>`;
-  if (prev !== st.className) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
-  $('#verdict').textContent = T[0]; $('#summary').textContent = T[2];
+  if (!r) {
+    st.className = 'stamp'; st.innerHTML = '未判定<span>— —</span>'; $('#verdict').textContent = '等待資料'; $('#summary').textContent = '上傳照片或填寫左側欄位，結果會即時更新。';
+    bar.style.width = '0'; $('#scoreTxt').textContent = '風險分數 0'; $('#find').innerHTML = ''; $('#permitShow').textContent = '';
+    $('#act').hidden = $('#reasonsBox').hidden = $('#all').hidden = true; action = null; return;
+  }
+  const lv = r.level, T = LEVEL_TEXT[lv];
+  // 第一層：燈號＋結論＋一個主要行動
+  const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T.tag}<span>分數 ${r.score}</span>`;
+  if (prev !== st.className && !reduceMotion()) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
+  $('#verdict').textContent = T.verdict; $('#summary').textContent = T.summary;
+  action = primaryAction(lv, r.p);
+  const pa = $('#primary');
+  pa.textContent = action.label; pa.href = action.href;
+  if (action.kind === 'link') { pa.target = '_blank'; pa.rel = 'noopener'; } else { pa.removeAttribute('target'); pa.removeAttribute('rel'); }
+  $('#act').className = 'act ' + lv; $('#act').hidden = false;
+  $('#actHint').textContent = action.hint || (action.copy ? '點按鈕會先幫你複製許可文號，到系統貼上即可查詢。' : '');
+  // 第二層：主要原因（最多 3 條，附出處）
+  const top = topReasons(r.findings);
+  $('#reasons').innerHTML = top.map(li).join('');
+  $('#reasonsBox').hidden = !top.length;
+  // 第三層：完整明細（預設收合）
+  $('#all').hidden = false;
+  $('#allSum').textContent = `看全部 ${r.findings.length} 項檢查與風險分數`;
   bar.style.width = Math.min(100, r.score / 12 * 100) + '%'; bar.style.background = `var(--${lv === 'g' ? 'green' : lv === 'y' ? 'amber' : 'red'})`;
   $('#scoreTxt').textContent = `風險分數 ${r.score}（0–${THRESHOLDS.G_MAX} 低、${THRESHOLDS.G_MAX + 1}–${THRESHOLDS.Y_MAX} 需查證、${THRESHOLDS.Y_MAX + 1} 以上高）`;
-  $('#find').innerHTML = r.findings.map(f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`).join('');
+  $('#find').innerHTML = r.findings.map(li).join('');
   $('#permitShow').innerHTML = r.p ? `「<span class="permit">${esc(r.p)}</span>」` : '';
 }
+$('#primary').addEventListener('click', async e => {
+  if (!action) return;
+  if (action.kind === 'scroll') {
+    e.preventDefault();
+    $('#next').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); $('#next').focus({ preventScroll: true });
+  } else if (action.copy) {
+    try { await navigator.clipboard.writeText(val('permit')); status('已複製許可文號，到官方系統貼上即可查詢。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
+  }
+});
 document.addEventListener('input', update); document.addEventListener('change', update);
 
 function fill(o) { for (const f of FIELDS) $('#f_' + f.k).value = o[f.k] || ''; visualFlags = o.visual_flags || []; update(); }
 function setQ(o) { for (const q of QS) { const el = document.querySelector(`input[name="q_${q.k}"][value="${o[q.k] || 'na'}"]`); if (el) el.checked = true; } }
-const now = new Date();
-$('#demoA').onclick = () => {
-  setQ({ personal: 'no', receipt: 'yes', sealok: 'yes', badge: 'yes', letter: 'yes', pressure: 'no' });
-  fill({ org: '財團法人台灣示範兒童關懷基金會', activity: '2026 偏鄉孩童課後陪伴計畫', permit: '衛部救字第1151369999號', start: toISODate(new Date(now.getFullYear(), 0, 1)), end: toISODate(new Date(now.getFullYear(), 11, 31)), phone: '(02)2345-6789', address: '臺北市中正區示範路1號', boxno: 'A-0123', seal: '115.11.01 No.004512' });
-  status('已載入示範資料（虛構）。');
-};
-$('#demoB').onclick = () => {
-  setQ({ personal: 'yes', receipt: 'no', sealok: 'no', badge: 'no', letter: 'na', pressure: 'yes' });
-  fill({ org: '愛心流浪動物救援', activity: '', permit: '核准中', start: '', end: toISODate(new Date(now.getFullYear() - 1, 5, 30)), phone: '0912-345-678', address: '', boxno: '', seal: '', visual_flags: ['許可文號為手寫'] });
-  status('已載入可疑情境示範（虛構）。');
-};
+function loadDemo(w, msg) {
+  const d = demoData(w, new Date());
+  setQ(d.answers); fill({ ...d.fields, visual_flags: d.visual_flags });
+  status(msg);
+  if (matchMedia('(max-width: 860px)').matches) $('#sheet').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+}
+$('#demoA').onclick = () => loadDemo('A', '已載入示範資料（虛構）。');
+$('#demoB').onclick = () => loadDemo('B', '已載入可疑情境示範（虛構）。');
 
 let files = [];
 const status = (m, err) => { const s = $('#status'); s.textContent = m; s.className = 'status' + (err ? ' err' : ''); };
