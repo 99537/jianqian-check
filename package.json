@@ -1,0 +1,14 @@
+{
+  "name": "juan-qian-cha-yi-xia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "eval": "node eval/run.mjs",
+    "eval:score": "node eval/run.mjs --score-only"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}

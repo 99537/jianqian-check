@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>捐前查一下</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、像公文檢核單，不嚇人也不指控
+   IDEA: 一張「捐款前檢核單」＋主管機關式的紅色審核章
+   PICTURE: 右側結果卡＝蓋上燈號印章的檢核單，左側即是工具本身
+   COLOUR and TYPE: 白紙、墨黑、印泥紅為重點，深青綠為輔；Noto Serif TC 標題 + Noto Sans TC 內文
+   LAYOUT: 頂部小標題，工具兩欄（輸入｜結果），下方法規依據與運作方式 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121615);--ink:light-dark(#1b1b1b,#ecefee);--mut:light-dark(#5b6361,#a7b0ae);
+--line:light-dark(#d9dfdd,#2c3432);--panel:light-dark(#eef3f1,#1a2220);--card:light-dark(#fffdf9,#171d1c);
+--red:light-dark(#c4161c,#ff5a5f);--teal:light-dark(#1f5f5b,#5fbfb7);--amber:light-dark(#9a6200,#f0b44c);--green:light-dark(#1d6b3a,#5cc98a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Noto Serif TC",serif;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);font-weight:900}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:18px;margin-bottom:8px}
+.lede{color:var(--mut);max-width:62ch;margin:10px 0 0}
+header.band{border-top:6px solid var(--red);padding-bottom:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{border:1px solid var(--line);border-radius:10px;padding:20px;background:var(--bg)}
+.box+.box{margin-top:18px}
+.step{display:flex;gap:10px;align-items:baseline;margin-bottom:12px}
+.step b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:14px}
+:root[data-theme=dark] .step b{color:#062320}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;background:var(--panel)}
+.drop.on{border-color:var(--teal)}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.thumbs img{width:86px;height:86px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+button,.btn{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,.seg label:focus-within,a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.fields{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-size:14px;color:var(--mut)}
+label.f input{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+.q{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.seg label{min-height:40px;min-width:56px;display:grid;place-items:center;padding:0 10px;cursor:pointer;font-size:15px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.status{font-size:14px;color:var(--teal);min-height:1.4em;margin-top:8px}
+.status.err{color:var(--red)}
+/* 結果卡 */
+.sheet{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35)}
+@media(max-width:860px){.sheet{position:static}}
+.sheet-h{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.stamp{flex:none;width:118px;height:118px;border-radius:50%;border:5px double currentColor;display:grid;place-items:center;text-align:center;transform:rotate(-9deg);font-family:"Noto Serif TC",serif;font-weight:900;line-height:1.15;color:var(--mut);transition:transform .35s}
+.stamp span{font-size:13px;font-weight:600;display:block}
+.stamp.g{color:var(--green)}.stamp.y{color:var(--amber)}.stamp.r{color:var(--red)}
+.stamp.pop{transform:rotate(-9deg) scale(1.08)}
+@media(prefers-reduced-motion:reduce){.stamp{transition:none}}
+.verdict{font-family:"Noto Serif TC",serif;font-size:24px;font-weight:900;margin:4px 0}
+.meter{height:8px;border-radius:5px;background:var(--panel);margin:14px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--mut);transition:width .4s}
+ul.find{list-style:none;padding:0;margin:14px 0 0}
+ul.find li{padding:9px 0 9px 26px;border-top:1px dashed var(--line);position:relative;font-size:15px}
+ul.find li::before{content:"";position:absolute;left:4px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--mut)}
+ul.find li.bad::before{background:var(--red)}ul.find li.warn::before{background:var(--amber)}ul.find li.ok::before{background:var(--green)}
+ul.find small{display:block;color:var(--mut);font-size:13px}
+.next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
+.next ol{margin:6px 0 0;padding-left:20px}
+.permit{font-weight:700;white-space:nowrap}
+/* 下方說明 */
+.alt{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--bg)}
+th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:500}
+a{color:var(--teal)}
+footer{font-size:13px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>捐前查一下：街頭募款 30 秒查核</h1>
+  <p class="lede">拍下募款箱或工作證，AI 讀出上面的標示，系統再依《公益勸募條例》與衛福部規範逐項比對，告訴你「資料齊不齊、期限過了沒、該去哪裡查」。結果只代表標示是否合規，不是對任何團體的指控。</p>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap grid">
+  <section>
+    <div class="box" id="aiBox">
+      <div class="step"><b>1</b><h3>拍照讓 AI 讀標示</h3></div>
+      <label class="drop" id="drop" for="file">
+        <strong>點此選照片</strong>或拖曳進來<br><span class="note">募款箱正面、彌封籤、工作證、許可函都可以，最多 3 張</span>
+        <input id="file" type="file" accept="image/*" multiple hidden>
+      </label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="row"><button id="read" disabled>AI 讀取標示</button><button class="ghost" id="demoA" type="button">示範：標示齊全</button><button class="ghost" id="demoB" type="button">示範：可疑情境</button></div>
+      <p class="status" id="status"></p>
+      <p class="note" id="aiNote">照片只用來讀取文字，不會儲存。請避開拍到募款人臉部。示範資料為虛構。</p>
+    </div>
+
+    <form class="box" id="form">
+      <div class="step"><b>2</b><h3>確認標示內容（可手動修改）</h3></div>
+      <div class="fields" id="fields"></div>
+    </form>
+
+    <div class="box">
+      <div class="step"><b>3</b><h3>現場狀況</h3></div>
+      <div id="qs"></div>
+    </div>
+  </section>
+
+  <aside class="sheet" aria-live="polite">
+    <div class="sheet-h">
+      <div><div class="note">查核結果</div><div class="verdict" id="verdict">等待資料</div><div id="summary" class="note" style="font-size:15px">上傳照片或填寫左側欄位，結果會即時更新。</div></div>
+      <div class="stamp" id="stamp">未判定<span>— —</span></div>
+    </div>
+    <div class="meter"><i id="bar"></i></div>
+    <div class="note" id="scoreTxt">風險分數 0</div>
+    <ul class="find" id="find"></ul>
+    <div class="next">
+      <strong>下一步</strong>
+      <ol>
+        <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
+        <li>捐款後索取收據，收據應記載許可文號、捐贈人、金額與日期。</li>
+        <li>若疑似詐騙，撥打 165 反詐騙專線；疑似未經許可勸募，可向所在縣市社會局（處）反映。</li>
+      </ol>
+    </div>
+  </aside>
+</div></main>
+
+<section class="band alt"><div class="wrap">
+  <h2>它怎麼判斷</h2>
+  <div class="cols">
+    <div><h3>AI 只負責「讀」</h3><p>多模態大型語言模型把照片裡的直排、手寫、反光文字轉成結構化欄位，看不清楚的欄位留白，不猜測。</p></div>
+    <div><h3>規則負責「判」</h3><p>是否合規由寫死的法規規則判斷：必要標示、勸募期間、文號格式、現場行為。相同輸入永遠得到相同結果，可解釋、可稽核。</p></div>
+    <div><h3>官方資料負責「證」</h3><p>最終真偽以主管機關的許可紀錄為準。MVP 先引導使用者查官方系統，下一版串接縣市開放資料自動比對。</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>檢核依據</h2>
+  <table class="stack">
+    <thead><tr><th>檢核項目</th><th>依據</th><th>MVP 怎麼做</th></tr></thead>
+    <tbody id="lawRows"></tbody>
+  </table>
+  <footer style="margin-top:18px">本工具為 2026 NextWave AI 法創黑客松原型，僅協助民眾自行查證，不構成法律意見，也不代表任何團體違法。</footer>
+</div></section>
+
+<script>
+{
+/*__APP_JS__*/
+}
+</script>
+</body>
+</html>
