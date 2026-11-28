@@ -47,6 +47,27 @@ button:focus-visible,input:focus-visible,.seg label:focus-within,a:focus-visible
 @media(max-width:600px){.fields{grid-template-columns:minmax(0,1fr)}}
 label.f{display:block;font-size:14px;color:var(--mut)}
 label.f input{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+dl.fields{margin:0}
+.fields dd{margin:0}
+.fields dt,.fields .v,.fields .ea{display:none}
+.hint{margin:0 0 10px;font-size:15px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#form.review .fields{display:block}
+#form.review .fr{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#form.review .fr:first-child{border-top:0}
+#form.review dt{display:block;font-size:14px;color:var(--mut)}
+#form.review .v{display:block;overflow-wrap:anywhere}
+#form.review .ea{display:block}
+#form.review .ed{display:none}
+#form.review .fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#form.review .fr.editing .v{display:none}
+#form.review .fr.editing .ed{display:block}
+#form.review label.f input{margin-top:0}
+@media(max-width:600px){#form.review .fr{grid-template-columns:minmax(0,1fr) auto}#form.review dt{grid-column:1/-1}}
+.miss{color:var(--mut)}
+.tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;font-size:12px;line-height:1.6;border:1px solid var(--line);color:var(--mut);vertical-align:1px}
+.tag.user{border-color:var(--teal);color:var(--teal)}
+button.linkish{border:0;padding:8px 0;color:var(--teal);background:none;text-decoration:underline;margin-top:6px}
 .q{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .q:first-of-type{border-top:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
@@ -133,8 +154,10 @@ footer{font-size:13px;color:var(--mut)}
     </div>
 
     <form class="box" id="form">
-      <div class="step"><b>2</b><h3>確認標示內容（可手動修改）</h3></div>
-      <div class="fields" id="fields"></div>
+      <div class="step"><b>2</b><h3 id="formTitle">確認標示內容（可手動修改）</h3></div>
+      <p class="hint" id="reviewHint" hidden>請確認 AI 讀到的內容，讀錯的地方點「修改」。</p>
+      <dl class="fields" id="fields"></dl>
+      <button class="ghost linkish" id="toManual" type="button" hidden>改用表單逐欄填寫</button>
     </form>
 
     <div class="box">
