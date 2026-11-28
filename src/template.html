@@ -71,9 +71,19 @@ button.linkish{border:0;padding:8px 0;color:var(--teal);background:none;text-dec
 .q{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .q:first-of-type{border-top:0}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
-.seg label{min-height:40px;min-width:56px;display:grid;place-items:center;padding:0 10px;cursor:pointer;font-size:15px}
+.seg label{min-height:44px;min-width:56px;display:grid;place-items:center;padding:0 10px;cursor:pointer;font-size:15px}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.qnav,.qtip{display:none}
+@media(max-width:599px){
+ .qnav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;color:var(--mut);font-size:14px}
+ .qtip{display:block}
+ #qs .q{display:none;border-top:0;padding:6px 0 0}
+ #qs .q.cur{display:block}
+ #qs .q>span:first-child{display:block;font-size:20px;font-weight:700;line-height:1.4;margin-bottom:14px}
+ #qs .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+ #qs .seg label{min-height:56px;font-size:17px}
+}
 .note{font-size:13px;color:var(--mut);margin:8px 0 0}
 .status{font-size:14px;color:var(--teal);min-height:1.4em;margin-top:8px}
 .status.err{color:var(--red)}
@@ -110,7 +120,7 @@ details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:cent
 .ask{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:8px}
 .ask-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.chips button{min-height:36px;font-size:14px;padding:4px 10px}
+.chips button{min-height:44px;font-size:14px;padding:4px 10px}
 .askrow{display:flex;gap:8px;margin-top:10px}
 .askrow input{flex:1;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
 .ans{margin-top:12px;font-size:15px;white-space:pre-wrap}
@@ -162,7 +172,9 @@ footer{font-size:13px;color:var(--mut)}
 
     <div class="box">
       <div class="step"><b>3</b><h3>現場狀況</h3></div>
+      <div class="qnav" id="qnav"><span id="qpos" aria-live="polite">第 1 題／共 6 題</span><span class="row" style="margin:0"><button class="ghost" id="qPrev" type="button">上一題</button><button class="ghost" id="qNext" type="button">下一題</button></span></div>
       <div id="qs"></div>
+      <p class="note qtip">不確定的題目可以直接按「下一題」，不會計分。</p>
     </div>
   </section>
 

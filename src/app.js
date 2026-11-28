@@ -11,6 +11,30 @@ $('#lawRows').innerHTML = LAW.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('
 $('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
 $('#qs').innerHTML = QS.map(q => `<div class="q"><span>${q.l}</span><span class="seg" role="radiogroup" aria-label="${q.l}">${[['yes', '是'], ['no', '否'], ['na', '不確定']].map(([v, t]) => `<label><input type="radio" name="q_${q.k}" value="${v}" ${v === 'na' ? 'checked' : ''}>${t}</label>`).join('')}</span></div>`).join('');
 
+// ── 現場問答：手機（< 600px）一次一題；寬版維持列表。兩種版面共用同一組 radio，答案不會遺失。 ──
+const narrow = matchMedia('(max-width: 599px)');
+let qi = 0;
+function showQ(i) {
+  qi = Math.max(0, Math.min(QS.length - 1, i));
+  document.querySelectorAll('#qs .q').forEach((el, j) => el.classList.toggle('cur', j === qi));
+  $('#qpos').textContent = `第 ${qi + 1} 題／共 ${QS.length} 題`;
+  $('#qPrev').disabled = qi === 0;
+  $('#qNext').textContent = qi === QS.length - 1 ? '看結果' : '下一題';
+}
+function nextQ() {
+  if (qi < QS.length - 1) { showQ(qi + 1); const r = document.querySelector('#qs .q.cur input:checked'); r && r.focus({ preventScroll: true }); }
+  else $('#sheet').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+$('#qPrev').onclick = () => showQ(qi - 1);
+$('#qNext').onclick = nextQ;
+let qTimer = 0;
+// 只有點／觸「選項標籤」才自動跳題；鍵盤方向鍵切換選項時（click 只落在 input 上）不跳，避免誤跳
+$('#qs').addEventListener('click', e => {
+  if (!narrow.matches || !e.target.closest('.seg label') || e.target.tagName === 'INPUT') return;
+  clearTimeout(qTimer); qTimer = setTimeout(nextQ, 250);
+});
+showQ(0);
+
 let visualFlags = [];
 let lastFindings = [];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
