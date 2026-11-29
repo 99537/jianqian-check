@@ -374,25 +374,67 @@ function applySettings() {
   h.classList.toggle('reduce', s.motion);
   for (const k of ['font', 'theme', 'qmode']) { const r = document.querySelector(`input[name="set_${k}"][value="${s[k]}"]`); if (r) r.checked = true; }
   $('#setSimple').checked = s.simple; $('#setMotion').checked = s.motion;
+  if (typeof syncNav === 'function') syncNav();
 }
-function setOpen(open, { save = true, focus = true } = {}) {
-  const side = $('#side'), body = $('#sideBody');
+// 目錄展開／收合：寬螢幕是可左右收合的側欄（記住狀態）；窄螢幕是抽屜
+const isOpen = () => $('#side').classList.contains('open');
+function setOpen(open, { save = true, focus = false } = {}) {
+  const side = $('#side');
   side.classList.toggle('open', open);
   document.documentElement.classList.toggle('side-open', open);
-  body.inert = !open;
-  for (const b of [$('#sideTog'), $('#setBtn')]) b.setAttribute('aria-expanded', String(open));
-  $('#sideTog').setAttribute('aria-label', open ? '收合設定' : '開啟設定');
+  side.inert = !open && !wide.matches;                 // 窄螢幕收起時不可 Tab 進去
+  for (const b of [$('#sideTog'), $('#navBtn')]) b.setAttribute('aria-expanded', String(open));
+  $('#sideTog').setAttribute('aria-label', open ? '收合目錄' : '展開目錄');
   $('#scrim').hidden = !open || wide.matches;
-  if (save && wide.matches) { settings.open = open; saveSettings(); } // 只有寬螢幕記住展開狀態
-  if (focus) (open ? body.querySelector('input:checked, input, button') : (wide.matches ? $('#sideTog') : $('#setBtn')))?.focus();
+  if (save && wide.matches) { settings.open = open; saveSettings(); }
+  if (focus) (open ? $('#side a[aria-current=true]') || $('#side a') : wide.matches ? $('#sideTog') : $('#navBtn'))?.focus();
 }
-$('#sideTog').onclick = () => setOpen(!$('#side').classList.contains('open'));
-$('#setBtn').onclick = () => setOpen(true);
-$('#scrim').onclick = () => setOpen(false);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open') && !wide.matches) setOpen(false); });
-wide.addEventListener('change', () => setOpen(wide.matches && settings.open, { save: false, focus: false }));
+$('#sideTog').onclick = () => setOpen(!isOpen(), { focus: !wide.matches });
+$('#navBtn').onclick = () => setOpen(true, { focus: true });
+$('#scrim').onclick = () => setOpen(false, { focus: true });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen() && !wide.matches && !$('#setDlg').open) setOpen(false, { focus: true }); });
+wide.addEventListener('change', () => { setOpen(wide.matches && settings.open, { save: false }); spy(); });
 narrow.addEventListener('change', applySettings);
-$('#side').addEventListener('change', e => {
+
+// 點目錄 → 捲到該區塊並把焦點移過去（螢幕閱讀器也會跟著到）
+$('#navList').addEventListener('click', e => {
+  const a = e.target.closest('a[data-t]'); if (!a) return;
+  e.preventDefault();
+  const t = document.getElementById(a.dataset.t); if (!t) return;
+  if (!wide.matches) setOpen(false);
+  t.scrollIntoView(scrollOpt('start')); t.focus({ preventScroll: true });
+  markCurrent(a.dataset.t);
+});
+// 目前位置標示：取最後一個頂端已經捲過畫面上緣的區塊；寬螢幕的結果卡是固定欄，不參與判斷
+const NAV_IDS = [...document.querySelectorAll('#navList a')].map(a => a.dataset.t);
+function markCurrent(id) { for (const a of document.querySelectorAll('#navList a')) a.setAttribute('aria-current', String(a.dataset.t === id)); }
+function spy() {
+  const sticky = getComputedStyle($('#sheet')).position === 'sticky';
+  let cur = NAV_IDS[0];
+  for (const id of NAV_IDS) {
+    const el = document.getElementById(id);
+    if (!el || !el.offsetParent && el.tagName !== 'SECTION') continue;
+    if (sticky && $('#sheet').contains(el)) continue;
+    if (el.getBoundingClientRect().top <= 140) cur = id;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = NAV_IDS[NAV_IDS.length - 1];
+  markCurrent(cur);
+}
+let spyRaf = 0;
+addEventListener('scroll', () => { cancelAnimationFrame(spyRaf); spyRaf = requestAnimationFrame(spy); }, { passive: true });
+// 簡化結果卡時，問法規被收起，目錄也一起隱藏該項
+function syncNav() { for (const a of document.querySelectorAll('#navList a')) { const t = document.getElementById(a.dataset.t); a.parentElement.hidden = !t || getComputedStyle(t).display === 'none'; } }
+
+// 齒輪 → 設定對話框
+const dlg = $('#setDlg');
+let dlgReturn = null;
+function openSettings(from) { dlgReturn = from; if (!wide.matches) setOpen(false); dlg.showModal(); (dlg.querySelector('input:checked') || dlg.querySelector('input'))?.focus(); }
+$('#gearRail').onclick = e => openSettings(e.currentTarget);
+$('#gearTop').onclick = e => openSettings(e.currentTarget);
+$('#setClose').onclick = () => dlg.close();
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // 點背景關閉
+dlg.addEventListener('close', () => { (dlgReturn && dlgReturn.offsetParent ? dlgReturn : $('#gearTop').offsetParent ? $('#gearTop') : $('#gearRail')).focus(); });
+dlg.addEventListener('change', e => {
   const t = e.target; e.stopPropagation(); // 設定變更不觸發重新判定
   const m = t.name && t.name.match(/^set_(\w+)$/);
   if (m) settings[m[1]] = t.value;
@@ -400,7 +442,7 @@ $('#side').addEventListener('change', e => {
   else if (t.id === 'setMotion') settings.motion = t.checked;
   settings = normalizeSettings(settings); applySettings(); saveSettings();
 });
-$('#side').addEventListener('input', e => e.stopPropagation());
+dlg.addEventListener('input', e => e.stopPropagation());
 const setNote = m => { $('#setNote').textContent = m; setTimeout(() => { if ($('#setNote').textContent === m) $('#setNote').textContent = ''; }, 3000); };
 $('#resetSettings').onclick = () => { settings = normalizeSettings({ open: settings.open }); applySettings(); saveSettings(); setNote('設定已恢復預設。'); };
 $('#resetData').onclick = () => {
@@ -414,4 +456,5 @@ $('#resetData').onclick = () => {
 };
 settings = loadSettings();
 applySettings();
-setOpen(wide.matches && settings.open, { save: false, focus: false });
+setOpen(wide.matches && settings.open, { save: false });
+syncNav(); spy();
