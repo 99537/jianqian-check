@@ -8,7 +8,7 @@ const spec = JSON.parse(readFileSync(new URL('./scenarios.json', import.meta.url
 
 export function runScenarios() {
   return spec.scenarios.map(s => {
-    const r = evaluate({ ...spec.base.fields, ...s.fields }, { ...spec.base.answers, ...s.answers }, s.visual_flags || [], spec.today);
+    const r = evaluate({ ...spec.base.fields, ...s.fields }, { ...spec.base.answers, ...s.answers }, s.visual_flags || [], spec.today, s.unseen || []);
     return { ...s, got: r.level, score: r.score, findings: r.findings };
   });
 }

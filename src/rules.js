@@ -5,6 +5,8 @@
 // ── 權重常數表（T4 調權重時只改這裡，並在註解寫明理由）──
 // v0.1：權重為假設值，待實拍與情境測試校準。
 // v0.2（2026-11-28）：依全國法規資料庫原文更正 ref 條號（專戶 13、收據 16、證件 15、強迫 14），權重未動。
+// v0.3（2026-11-29）：依需求規格新增 FR-07（照片沒拍到不計入缺漏）、FR-13（字軌比對）、FR-15（期間超過一年提醒）。
+//   新增權重皆為提案值，待團隊確認：unseenField 0、unseenKey 2、unknownPrefix 0、overOneYear 0。
 export const WEIGHTS = {
   missingPermit: 3,      // 缺許可文號（條例第7條、衛福部標示規範）
   missingEnd: 2,         // 缺勸募期間結束日（衛福部標示規範）
@@ -21,12 +23,41 @@ export const WEIGHTS = {
   letter: 1,             // 未出示許可函（條例第15條）
   pressure: 1,           // 催促施壓（條例第14條）
   visualFlag: 1,         // AI 視覺異常，每項
+  unseenField: 0,        // FR-07：照片中沒有看到的欄位，每項（不等於現場沒有標示，故不計分）
+  unseenKey: 2,          // FR-07：許可文號或結束日沒拍到，無法查證 → 至少「需查證」
+  unknownPrefix: 0,      // FR-13：字軌不在已知清單（清單未齊前只提醒、不計分）
+  overOneYear: 0,        // FR-15：標示期間超過一年（條例第12條），只提醒
 };
 
 // 燈號門檻：score <= G_MAX → g；score <= Y_MAX → y；其餘 r
 export const THRESHOLDS = { G_MAX: 1, Y_MAX: 4 };
 
 export const PERMIT_RE = /字第\s*[0-9０-９]{6,}\s*號/;
+
+// FR-13：已知字軌。只放查證過的；地方主管機關的字軌待團隊提供清單後補上。
+// 衛部救字：衛福部社會救助及社工司核發勸募許可所用字軌（多家團體公開徵信資料可見）。
+export const KNOWN_PREFIXES = [
+  { prefix: '衛部救字', issuer: '衛生福利部' },
+];
+const LOCAL_GOV_RE = /^(臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江|北市|中市|南市|高市|竹市|竹縣|嘉市|府)/;
+// 回傳 { prefix, kind: 'central'|'local'|'unknown'|null, issuer }
+export function classifyPrefix(permit) {
+  const m = String(permit || '').match(/^\s*(.+?字)第/);
+  if (!m) return { prefix: '', kind: null, issuer: '' };
+  const prefix = m[1].replace(/\s/g, '');
+  const k = KNOWN_PREFIXES.find(x => x.prefix === prefix);
+  if (k) return { prefix, kind: 'central', issuer: k.issuer };
+  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local', issuer: '' };
+  return { prefix, kind: 'unknown', issuer: '' };
+}
+
+// FR-15：結束日是否晚於「開始日的一年後前一天」（條例第12條：期間最長一年）
+export function overOneYear(start, end) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false;
+  const [y, m, d] = start.split('-').map(Number);
+  const limit = toISODate(new Date(y + 1, m - 1, d - 1)); // 一年期滿日
+  return end > limit;
+}
 export const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|學校|大學|行政法人|醫院/;
 
 export const FIELDS = [
@@ -53,6 +84,7 @@ export const QS = [
 export const LAW = [
   ['必要標示 7 項', '衛福部：募款箱應標示團體名稱、活動名稱、許可文號、勸募期間、聯絡電話及地址、編號及彌封籤', 'AI 讀取後逐欄檢查是否缺漏'],
   ['許可文號', '條例第7條：勸募活動須向主管機關申請許可', '檢查格式，並引導到公益勸募管理系統查證'],
+  ['適用範圍', '條例第3條：政治活動、宗教活動經費的募集不適用本條例', '頁面註明本工具只適用公益勸募'],
   ['勸募期間', '條例第12條：期間最長一年；第24條：逾許可期間仍勸募，經制止仍不遵從者處 4–20 萬元罰鍰', '比對今天日期是否在期間內'],
   ['勸募主體', '條例第5條：限公立學校、行政法人、公益性社團法人、財團法人；個人不得發起', '從團體名稱判斷是否像法定主體'],
   ['收據與專戶', '條例第13、16條：應開立捐款專戶；收受財物應開立收據', '現場問答：收據、是否轉入個人帳戶'],
@@ -76,31 +108,44 @@ export function levelOf(score) {
  * @param {Record<string,'yes'|'no'|'na'>} answers 現場問答
  * @param {string[]} visualFlags AI 視覺提示
  * @param {Date|string} today 今天（測試時傳固定值）
+ * @param {string[]} unseen FR-07：照片中沒有看到的欄位 key（AI 留空、使用者尚未確認）。不計入缺漏。
  * @returns {{score:number, level:'g'|'y'|'r'|null, findings:{cls:'bad'|'warn'|'ok',msg:string,ref:string,w:number}[]}}
  *          沒有任何輸入時 level 為 null。
  */
-export function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date()) {
+export function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date(), unseen = []) {
   const val = k => String(fields[k] ?? '').trim();
   const ans = k => answers[k] || 'na';
   const findings = [];
   let score = 0, filled = 0;
   const add = (cls, msg, ref, w = 0) => { findings.push({ cls, msg, ref, w }); score += w; };
 
-  const missing = [];
+  const missing = [], notSeen = [];
   let missingW = 0;
+  const unseenSet = new Set(unseen);
   for (const f of FIELDS) {
     if (val(f.k)) filled++;
+    else if (unseenSet.has(f.k)) notSeen.push(f);
     else if (f.req) { missing.push(f.l); missingW += f.w; }
   }
   const answered = QS.some(q => ans(q.k) !== 'na');
   if (!filled && !answered && !visualFlags.length) return { score: 0, level: null, findings: [] };
 
   if (missing.length) add(missing.length > 3 ? 'bad' : 'warn', `缺少標示：${missing.join('、')}`, '衛福部募款箱必要標示規範', missingW);
-  else add('ok', '7 項必要標示都有填寫', '衛福部募款箱必要標示規範');
+  else if (!notSeen.length) add('ok', '7 項必要標示都有填寫', '衛福部募款箱必要標示規範');
+  if (notSeen.length) {
+    add('warn', `照片中沒有看到：${notSeen.map(f => f.l).join('、')}（請到現場確認，未計入缺漏）`, '衛福部募款箱必要標示規範', WEIGHTS.unseenField * notSeen.length);
+    if (notSeen.some(f => f.k === 'permit' || f.k === 'end')) add('warn', '許可文號或勸募期間沒有拍到，無法查證', '條例第7條、第24條', WEIGHTS.unseenKey);
+  }
 
   const p = val('permit');
   if (p) {
-    if (PERMIT_RE.test(p)) add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
+    if (PERMIT_RE.test(p)) {
+      add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
+      const c = classifyPrefix(p);
+      if (c.kind === 'central') add('ok', `字軌「${c.prefix}」為${c.issuer}核發勸募許可所用`, '條例第7條：跨縣市勸募向中央主管機關申請');
+      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，請以該縣市社會局資料核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else add('warn', `字軌「${c.prefix}」不在已知的主管機關字軌清單中，請上網核對`, '條例第7條', WEIGHTS.unknownPrefix);
+    }
     else add('warn', '許可文號格式不像主管機關常見文號（應為「○○字第…號」）', '條例第7條', WEIGHTS.badPermitFormat);
   }
 
@@ -110,6 +155,7 @@ export function evaluate(fields = {}, answers = {}, visualFlags = [], today = ne
     else if (s && s > t) add('warn', `勸募期間尚未開始（${s} 起）`, '條例第24條', WEIGHTS.notStarted);
     else add('ok', `今天在勸募期間內（至 ${e}）`, '條例第24條');
   }
+  if (overOneYear(s, e)) add('warn', `標示的勸募期間超過一年（${s} 至 ${e}）`, '條例第12條：勸募活動期間最長為一年', WEIGHTS.overOneYear);
 
   const o = val('org');
   if (o) {

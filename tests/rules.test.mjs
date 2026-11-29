@@ -91,3 +91,43 @@ test('用語紅線：輸出不得出現「詐騙」字樣', () => {
 test('燈號門檻 0–1 g、2–4 y、≥5 r', () => {
   assert.deepEqual([0, 1, 2, 4, 5, 20].map(levelOf), ['g', 'g', 'y', 'y', 'r', 'r']);
 });
+
+// ── v0.3：依需求規格新增 ──
+import { classifyPrefix, overOneYear, KNOWN_PREFIXES, LAW } from '../src/rules.js';
+const F3 = { org: '財團法人示範基金會', activity: '示範計畫', permit: '衛部救字第1151369999號', start: '2026-01-01', end: '2026-12-31', phone: '02', address: '台北', boxno: 'A1', seal: 'S1' };
+const OKA = { personal: 'no', receipt: 'yes', sealok: 'yes', badge: 'yes', letter: 'yes', pressure: 'no' };
+
+test('FR-07：照片沒拍到的欄位不計入缺漏，現場確認沒有才計分', () => {
+  const f = { ...F3, phone: '', address: '' };
+  const counted = evaluate(f, OKA, [], '2026-06-15');
+  const unseen = evaluate(f, OKA, [], '2026-06-15', ['phone', 'address']);
+  assert.equal(counted.score - unseen.score, 2);
+  assert.ok(unseen.findings.some(x => /照片中沒有看到：聯絡電話、聯絡地址/.test(x.msg)));
+  assert.ok(!unseen.findings.some(x => /缺少標示/.test(x.msg)));
+});
+test('FR-07：文號或結束日沒拍到 → 至少需查證，但不亮紅燈', () => {
+  const only = { org: F3.org };
+  const keys = Object.keys(F3).filter(k => k !== 'org');
+  assert.equal(evaluate(only, {}, [], '2026-06-15', keys).level, 'y');
+  assert.equal(evaluate(only, {}, [], '2026-06-15').level, 'r');
+});
+test('FR-13：字軌分類', () => {
+  assert.equal(classifyPrefix('衛部救字第1131361234號').kind, 'central');
+  assert.equal(classifyPrefix('新北府社字第1131361234號').kind, 'local');
+  assert.equal(classifyPrefix('某某字第1131361234號').kind, 'unknown');
+  assert.equal(classifyPrefix('核准中').kind, null);
+  assert.ok(KNOWN_PREFIXES.every(k => k.prefix.endsWith('字') && k.issuer));
+  const r = evaluate({ ...F3, permit: '某某字第1150000001號' }, OKA, [], '2026-06-15');
+  assert.ok(r.findings.some(x => x.cls === 'warn' && /不在已知/.test(x.msg)));
+});
+test('FR-15：期間超過一年提醒（條例第12條）', () => {
+  assert.equal(overOneYear('2026-01-01', '2026-12-31'), false);
+  assert.equal(overOneYear('2024-01-01', '2024-12-31'), false); // 閏年剛好一年
+  assert.equal(overOneYear('2026-01-01', '2027-01-01'), true);  // 366 天
+  assert.equal(overOneYear('', '2027-01-01'), false);
+  const r = evaluate({ ...F3, end: '2027-03-31' }, OKA, [], '2026-06-15');
+  assert.ok(r.findings.some(x => /超過一年/.test(x.msg) && /第12條/.test(x.ref)));
+});
+test('NFR-14：檢核依據表註明適用範圍（條例第3條）', () => {
+  assert.ok(LAW.some(r => /第3條/.test(r[1]) && /政治/.test(r[1]) && /宗教/.test(r[1])));
+});
