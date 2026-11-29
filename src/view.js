@@ -67,3 +67,57 @@ export function normalizeSettings(raw) {
 export function migrateLegacyBig(flag) {
   return flag === '1' ? { font: 'l', simple: true } : {};
 }
+
+// ── 依需求規格（v0.3）新增的純函式 ──
+export const MAX_PHOTOS = 3;
+// FR-01：只收圖片、最多 3 張；回報略過的數量讓介面提示
+export function pickImages(list, max = MAX_PHOTOS) {
+  const all = [...list];
+  const imgs = all.filter(f => String(f.type || '').startsWith('image/'));
+  return { files: imgs.slice(0, max), nonImage: all.length - imgs.length, over: Math.max(0, imgs.length - max) };
+}
+
+// FR-02：縮到最長邊 ≤ max，不放大
+export function fitSize(w, h, max = 1600) {
+  const k = Math.min(1, max / Math.max(w, h));
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
+// FR-23／NFR-03：AI 回答若出現紅線用語，改寫掉並回報（介面會加註提示）
+export function redactRedline(text) {
+  const str = String(text ?? '');
+  const hit = /詐騙/.test(str); // redline-ok：偵測用
+  return { text: hit ? str.replace(/詐騙/g, '［不當用語已移除］') : str, hit }; // redline-ok
+}
+
+// FR-28：只接受衛福部網域、https 的 QR Code 連結，其餘一律不給連結
+export function officialQR(raw) {
+  try {
+    const u = new URL(String(raw).trim());
+    if (u.protocol !== 'https:') return null;
+    if (!(u.hostname === 'mohw.gov.tw' || u.hostname.endsWith('.mohw.gov.tw'))) return null;
+    return u.href;
+  } catch (e) { return null; }
+}
+
+// FR-29：整理反映資料（純文字，可複製）。只陳述標示與現場狀況，不下結論、不寫紅線用語。
+export function buildReport({ when, place = '', fields = {}, findings = [], level, photos = 0 }) {
+  const lv = LEVEL_TEXT[level]?.tag || '未判定';
+  const issues = findings.filter(f => f.cls !== 'ok');
+  const lines = [
+    '【街頭勸募標示查核紀錄】',
+    `時間：${when}`,
+    `地點：${place.trim() || '（未填）'}`,
+    `勸募團體名稱：${fields.org || '（未見）'}`,
+    `勸募活動名稱：${fields.activity || '（未見）'}`,
+    `許可文號：${fields.permit || '（未見）'}`,
+    `勸募期間：${fields.start || '？'} 至 ${fields.end || '？'}`,
+    `募款箱編號：${fields.boxno || '（未見）'}`,
+    `查核結果：${lv}（僅代表標示是否齊全，需以主管機關紀錄為準）`,
+    '標示不齊或需查證的項目：',
+    ...(issues.length ? issues.map((f, i) => `${i + 1}. ${f.msg}（${f.ref}）`) : ['（無）']),
+    `照片：${photos ? `拍攝 ${photos} 張，請另行附上` : '無'}（本工具不儲存照片）`,
+    '反映管道：所在縣市社會局（處）；衛福部公益勸募管理系統 https://sasw.mohw.gov.tw/app39/',
+  ];
+  return lines.join('\n');
+}

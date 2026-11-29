@@ -3,7 +3,8 @@ import { FIELDS, QS, LAW, THRESHOLDS, evaluate } from './rules.js';
 import { PROMPT, cleanExtraction, parseModelJSON } from './prompt.js';
 import { LAW_DOCS } from './laws.js';
 import { demoData } from './demos.js';
-import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG, SETTING_OPTIONS, DEFAULT_SETTINGS, normalizeSettings, migrateLegacyBig } from './view.js';
+import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG, SETTING_OPTIONS, DEFAULT_SETTINGS, normalizeSettings, migrateLegacyBig,
+  pickImages, fitSize, redactRedline, officialQR, buildReport, MAX_PHOTOS } from './view.js';
 import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite, citeTag } from './rag.js';
 
 const $ = s => document.querySelector(s);
@@ -11,7 +12,7 @@ let settings = { ...DEFAULT_SETTINGS }; // 介面設定，實際載入在檔案�
 const reduceMotion = () => settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollOpt = block => ({ behavior: reduceMotion() ? 'auto' : 'smooth', block });
 $('#lawRows').innerHTML = LAW.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
-$('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
+$('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost absent" data-k="${f.k}" hidden>現場確認沒有<span class="sr">${f.l}</span></button><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
 $('#qs').innerHTML = QS.map(q => `<div class="q"><span>${q.l}</span><span class="seg" role="radiogroup" aria-label="${q.l}">${[['yes', '是'], ['no', '否'], ['na', '不確定']].map(([v, t]) => `<label><input type="radio" name="q_${q.k}" value="${v}" ${v === 'na' ? 'checked' : ''}>${t}</label>`).join('')}</span></div>`).join('');
 
 // ── 現場問答：一次一題（手機預設，或設定強制）；否則列表。兩種版面共用同一組 radio，答案不會遺失。 ──
@@ -44,8 +45,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const val = k => ($('#f_' + k).value || '').trim();
 const ans = k => (document.querySelector(`input[name="q_${k}"]:checked`) || {}).value || 'na';
 
-// 欄位來源：'ai' AI 讀到｜'missing-in-photo' AI 留空（照片中沒有看到）｜'user' 使用者改過。
-// 目前只用於顯示；計分仍把空欄位當「缺少標示」（STATUS §5.2，待團隊決定）。
+// 欄位來源：'ai' AI 讀到｜'missing-in-photo' AI 留空（照片中沒有看到）｜'absent' 使用者在現場確認沒有｜'user' 使用者改過。
+// FR-07：'missing-in-photo' 且仍為空的欄位不計入缺漏；'absent'、'user'、手動模式的空欄位照常計分。
 const fieldSource = {};
 let reviewMode = false;
 function setReview(on) {
@@ -61,9 +62,14 @@ function renderReview() {
   for (const f of FIELDS) {
     const v = val(f.k), src = fieldSource[f.k], el = $('#v_' + f.k);
     el.textContent = '';
-    if (v) el.append(v); else { const m = document.createElement('span'); m.className = 'miss'; m.textContent = src === 'user' ? '（已清空）' : '照片中沒有看到'; el.append(m); }
-    if (src === 'ai' && v) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'AI 讀到'; el.append(t); }
-    if (src === 'user') { const t = document.createElement('span'); t.className = 'tag user'; t.textContent = '已手動修改'; el.append(t); }
+    const tag = (cls, t) => { const x = document.createElement('span'); x.className = cls; x.textContent = t; el.append(x); };
+    if (v) el.append(v); else tag('miss', src === 'user' ? '（已清空）' : src === 'absent' ? '現場確認沒有標示' : '照片中沒有看到（不計分）');
+    if (src === 'ai' && v) tag('tag', 'AI 讀到');
+    if (src === 'user') tag('tag user', '已手動修改');
+    const ab = $('#fr_' + f.k).querySelector('.absent');
+    ab.hidden = !!v || !(src === 'missing-in-photo' || src === 'absent');
+    ab.firstChild.textContent = src === 'absent' ? '改回沒拍到' : '現場確認沒有';
+    ab.setAttribute('aria-pressed', String(src === 'absent'));
   }
 }
 function openEdit(k) {
@@ -77,6 +83,8 @@ function closeEdit(k, focusBtn) {
   renderReview(); if (focusBtn) btn.focus();
 }
 $('#fields').addEventListener('click', e => {
+  const a = e.target.closest('.absent');
+  if (a) { const k = a.dataset.k; fieldSource[k] = fieldSource[k] === 'absent' ? 'missing-in-photo' : 'absent'; update(); a.focus(); return; }
   const b = e.target.closest('.edit'); if (!b) return;
   const k = b.dataset.k; $('#fr_' + k).classList.contains('editing') ? closeEdit(k, true) : openEdit(k);
 });
@@ -102,9 +110,12 @@ function collect() {
   return { fields, answers };
 }
 
+const unseenKeys = () => FIELDS.filter(f => fieldSource[f.k] === 'missing-in-photo' && !val(f.k)).map(f => f.k);
+let lastResult = null;
 function update() {
   const { fields, answers } = collect();
-  const r = evaluate(fields, answers, visualFlags, new Date());
+  const r = evaluate(fields, answers, visualFlags, new Date(), unseenKeys());
+  lastResult = r;
   lastFindings = r.findings.filter(f => f.cls !== 'ok');
   renderChips();
   renderReview();
@@ -172,10 +183,32 @@ $('#demoB').onclick = () => loadDemo('B', '已載入可疑情境示範（虛構�
 
 let files = [];
 const status = (m, err) => { const s = $('#status'); s.textContent = m; s.className = 'status' + (err ? ' err' : ''); };
+let photosSent = false; // NFR-07：同一組照片只送 AI 一次
+const readLabel = () => { $('#read').textContent = photosSent ? '已讀取（照片只送出一次）' : 'AI 讀取標示'; $('#read').disabled = !files.length || !sampler || photosSent; };
 function setFiles(list) {
-  files = [...list].filter(f => f.type.startsWith('image/')).slice(0, 3);
+  const r = pickImages(list);
+  files = r.files; photosSent = false;
   $('#thumbs').innerHTML = ''; for (const f of files) { const i = new Image(); i.alt = '已選照片'; i.src = URL.createObjectURL(f); $('#thumbs').appendChild(i); }
-  $('#read').disabled = !files.length || !sampler;
+  const skip = [r.nonImage && `略過 ${r.nonImage} 個非圖片檔`, r.over && `最多 ${MAX_PHOTOS} 張，略過第 ${MAX_PHOTOS + 1} 張起的 ${r.over} 張`].filter(Boolean);
+  status(files.length ? `已選 ${files.length} 張照片${skip.length ? '；' + skip.join('；') : ''}。` : skip.length ? skip.join('；') + '。' : '', !files.length && skip.length);
+  readLabel(); scanQR(files);
+}
+// FR-28：在瀏覽器本機辨識照片中的 QR Code，只有衛福部網域才給連結；不支援的瀏覽器就不顯示
+async function scanQR(list) {
+  const box = $('#qrBox'); box.hidden = true; box.textContent = '';
+  if (!list.length || !('BarcodeDetector' in window)) return;
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    const codes = [];
+    for (const f of list) { const bmp = await createImageBitmap(f); codes.push(...(await det.detect(bmp)).map(c => c.rawValue)); }
+    if (list !== files || !codes.length) return;
+    const official = codes.map(officialQR).find(Boolean);
+    if (official) {
+      box.append('照片中的 QR Code 指向衛福部網站：');
+      const a = document.createElement('a'); a.href = official; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '開啟官方活動頁面'; box.append(a);
+    } else box.textContent = '照片中有 QR Code，但不是衛福部網站的連結，本工具不提供開啟；請改到公益勸募管理系統查詢，也不要掃碼付款到個人帳戶。';
+    box.hidden = false;
+  } catch (e) { /* 辨識失敗不影響其他流程 */ }
 }
 $('#file').addEventListener('change', e => setFiles(e.target.files));
 const dz = $('#drop');
@@ -186,15 +219,15 @@ dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on')
 // 照片先縮到最長邊 1600px、JPEG q=0.85；照片不儲存
 async function shrink(f) {
   try {
-    const b = await createImageBitmap(f); const k = Math.min(1, 1600 / Math.max(b.width, b.height));
-    const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    const b = await createImageBitmap(f); const z = fitSize(b.width, b.height, 1600);
+    const c = document.createElement('canvas'); c.width = z.w; c.height = z.h; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
     return await new Promise(r => c.toBlob(x => r(x || f), 'image/jpeg', .85));
   } catch (e) { return f; }
 }
 
 let sampler = null;
 $('#read').onclick = async () => {
-  if (!sampler || !files.length) return;
+  if (!sampler || !files.length || photosSent) return;
   $('#read').disabled = true; status('AI 讀取中…');
   try {
     const lim = await sampler.limits?.().catch(() => null);
@@ -204,6 +237,7 @@ $('#read').onclick = async () => {
     try { out = await sampler.json(PROMPT, { images: imgs, modelTier: 'default' }); }
     catch (e) { if (e && e.text) out = parseModelJSON(e.text); else throw e; }
     if (!out || typeof out !== 'object') throw new Error('格式不符');
+    photosSent = true;
     const clean = cleanExtraction(out);
     fill(clean, true);
     const got = FIELDS.filter(f => clean[f.k]).length;
@@ -211,10 +245,10 @@ $('#read').onclick = async () => {
   } catch (e) {
     const c = e && e.code;
     status(c === 'not_granted' ? '未授權使用 AI，請改為手動填寫。' : c === 'rate_limited' ? '使用太頻繁，請稍後再試。' : '讀取失敗，請換一張清楚的照片或手動填寫。', 1);
-  } finally { $('#read').disabled = !files.length; }
+  } finally { readLabel(); }
 };
 $('#copy').onclick = async () => {
-  const p = val('permit'); if (!p) { status('尚未有許可文號可複製。', 1); return; }
+  const p = val('permit'); if (!p) { $('#copy').textContent = '尚未有文號'; status('尚未有文號可複製，請到系統用團體名稱查詢。', 1); setTimeout(() => $('#copy').textContent = '複製許可文號', 1500); return; }
   try { await navigator.clipboard.writeText(p); $('#copy').textContent = '已複製'; } catch (e) { $('#copy').textContent = '請手動複製'; }
   setTimeout(() => $('#copy').textContent = '複製許可文號', 1500);
 };
@@ -222,8 +256,24 @@ $('#copy').onclick = async () => {
 (async () => {
   try { sampler = await window.claude?.use?.('sample'); } catch (e) { sampler = null; }
   if (!sampler) $('#aiNote').textContent = '此檢視無法使用 AI 讀取照片，請直接在第 2 步手動填寫，或使用示範資料。示範資料為虛構。';
-  $('#read').disabled = !files.length || !sampler;
+  readLabel();
 })();
+
+// 流程圖第二個判斷點：查完官方紀錄後資料是否一致（只給建議，不改分數）
+function setMatch(v) {
+  $('#matchYes').setAttribute('aria-pressed', String(v === 'yes')); $('#matchNo').setAttribute('aria-pressed', String(v === 'no'));
+  $('#matchMsg').textContent = v === 'yes' ? '可以捐款，記得索取載明許可文號的收據。' : v === 'no' ? '建議暫緩捐款。可向所在縣市社會局（處）反映，下方可以整理反映資料；若已有財物損失，可撥打 165 專線。' : '';
+}
+$('#matchYes').onclick = () => setMatch('yes');
+$('#matchNo').onclick = () => { setMatch('no'); $('#reportBox').open = true; };
+
+// FR-29：整理反映資料
+$('#rpMake').onclick = async () => {
+  const t = buildReport({ when: new Date().toLocaleString('zh-TW', { hour12: false }), place: $('#rpPlace').value, fields: collect().fields, findings: lastResult ? lastResult.findings : [], level: lastResult && lastResult.level, photos: files.length });
+  const ta = $('#rpText'); ta.value = t; ta.hidden = false; ta.rows = Math.min(16, t.split('\n').length + 1);
+  try { await navigator.clipboard.writeText(t); $('#rpMake').textContent = '已複製'; } catch (e) { ta.select(); $('#rpMake').textContent = '請手動複製下方文字'; }
+  setTimeout(() => $('#rpMake').textContent = '產生並複製', 2000);
+};
 
 // ── 問法規（RAG）：檢索條文 → 只依條文生成 → 檢查引用。不影響燈號。 ──
 const LAW_INDEX = buildIndex(LAW_DOCS);
@@ -280,11 +330,13 @@ async function ask(q) {
     tagLine(AI_TAG);
     ans.textContent = '依條文整理說明中…';
     const context = lastFindings.map(f => f.msg);
-    const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = text; } });
+    const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = redactRedline(text).text; } });
     if (seq !== askSeq) return;
-    renderAnswer(ans, r.text);
-    const c = checkCitations(r.text, hits);
-    if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
+    const red = redactRedline(r.text); // FR-23：回答不得含紅線用語
+    renderAnswer(ans, red.text);
+    const c = checkCitations(red.text, hits);
+    if (red.hit) warn('這段說明用了不適當的指控用語，已自動移除。結果只代表標示是否齊全，請以下方條文原文為準。');
+    else if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
   } catch (e) {
     if (seq !== askSeq) return;
     const code = e && e.code;
@@ -354,7 +406,8 @@ $('#resetSettings').onclick = () => { settings = normalizeSettings({ open: setti
 $('#resetData').onclick = () => {
   for (const f of FIELDS) { $('#f_' + f.k).value = ''; delete fieldSource[f.k]; }
   for (const q of QS) document.querySelector(`input[name="q_${q.k}"][value="na"]`).checked = true;
-  visualFlags = []; files = []; $('#thumbs').innerHTML = ''; $('#file').value = ''; $('#read').disabled = true;
+  visualFlags = []; files = []; photosSent = false; $('#thumbs').innerHTML = ''; $('#file').value = ''; readLabel(); $('#qrBox').hidden = true;
+  setMatch(''); $('#rpPlace').value = ''; $('#rpText').value = ''; $('#rpText').hidden = true; $('#reportBox').open = false;
   setReview(false); showQ(0); status('');
   askSeq++; $('#askQ').value = ''; $('#askAns').textContent = ''; $('#askSrc').innerHTML = ''; $('#askTag').hidden = $('#askWarn').hidden = true; $('#askBtn').disabled = false;
   update(); setNote('已清空這次填寫的內容。');

@@ -18,6 +18,7 @@
 --red:light-dark(#c4161c,#ff5a5f);--teal:light-dark(#1f5f5b,#5fbfb7);--amber:light-dark(#9a6200,#f0b44c);--green:light-dark(#1d6b3a,#5cc98a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
 /* ── 設定側邊欄：寬螢幕是可左右收合的側欄（收合時留一條窄軌），窄螢幕是滑出的抽屜 ── */
 :root{--rail:56px;--sidew:300px}
@@ -154,6 +155,16 @@ ul.find small{display:block;color:var(--mut);font-size:13px}
 details.all{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
 details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
 @media(max-width:420px){.stamp{width:96px;height:96px;font-size:15px}.verdict{font-size:21px}.sheet{padding:16px}}
+.scope{margin-top:6px}
+.qr{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--panel);font-size:14px}
+.matchmsg{margin:6px 0 0;font-size:15px}
+.matchmsg:empty{display:none}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.report{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.report>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
+.report textarea{width:100%;margin-top:10px;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+#form.review .ea{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.absent{font-size:14px;padding:6px 10px}
 .next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
 .next ol{margin:6px 0 0;padding-left:20px}
 .permit{font-weight:700;white-space:nowrap}
@@ -205,7 +216,7 @@ footer{font-size:13px;color:var(--mut)}
       <button class="ghost" id="resetSettings" type="button">設定恢復預設</button>
     </div>
     <p class="note" id="setNote" role="status"></p>
-    <p class="note">設定只存在這台裝置的瀏覽器，不會上傳。照片不會儲存。</p>
+    <p class="note">設定只存在這台裝置的瀏覽器，不會上傳。本工具不儲存照片。</p>
   </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
@@ -213,6 +224,7 @@ footer{font-size:13px;color:var(--mut)}
   <div class="top"><button class="ghost" id="setBtn" type="button" aria-controls="side" aria-expanded="false">設定</button></div>
   <h1>捐前查一下：街頭募款 30 秒查核</h1>
   <p class="lede">拍下募款箱或工作證，AI 讀出上面的標示，系統再依《公益勸募條例》與衛福部規範逐項比對，告訴你「資料齊不齊、期限過了沒、該去哪裡查」。結果只代表標示是否合規，不是對任何團體的指控。</p>
+  <p class="note scope">本工具只適用公益勸募；政治活動、宗教活動的經費募集不適用（公益勸募條例第3條）。</p>
 </div></header>
 
 <main class="band" style="padding-top:8px"><div class="wrap grid">
@@ -224,14 +236,15 @@ footer{font-size:13px;color:var(--mut)}
         <input id="file" type="file" accept="image/*" multiple hidden>
       </label>
       <div class="thumbs" id="thumbs"></div>
+      <p class="qr" id="qrBox" hidden></p>
       <div class="row"><button id="read" disabled>AI 讀取標示</button><button class="ghost" id="demoA" type="button">示範：標示齊全</button><button class="ghost" id="demoB" type="button">示範：可疑情境</button></div>
       <p class="status" id="status"></p>
-      <p class="note" id="aiNote">照片只用來讀取文字，不會儲存。請避開拍到募款人臉部。示範資料為虛構。</p>
+      <p class="note" id="aiNote">本工具不儲存照片；照片只會送 AI 服務讀取一次。請避開拍到募款人臉部。示範資料為虛構。</p>
     </div>
 
     <form class="box" id="form">
       <div class="step"><b>2</b><h3 id="formTitle">確認標示內容（可手動修改）</h3></div>
-      <p class="hint" id="reviewHint" hidden>請確認 AI 讀到的內容，讀錯的地方點「修改」。</p>
+      <p class="hint" id="reviewHint" hidden>請確認 AI 讀到的內容，讀錯的地方點「修改」。照片沒拍到的欄位不計入缺漏；如果在現場確認募款箱上真的沒有，請點「現場確認沒有」。</p>
       <dl class="fields" id="fields"></dl>
       <button class="ghost linkish" id="toManual" type="button" hidden>改用表單逐欄填寫</button>
     </form>
@@ -266,9 +279,19 @@ footer{font-size:13px;color:var(--mut)}
       <strong>下一步</strong>
       <ol>
         <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
+        <li>查完之後，系統上的團體、活動名稱和期間與現場一致嗎？
+          <div class="row" style="margin-top:6px" role="group" aria-label="官方資料是否一致"><button class="ghost" id="matchYes" type="button" aria-pressed="false">一致</button><button class="ghost" id="matchNo" type="button" aria-pressed="false">不一致或查不到</button></div>
+          <p class="matchmsg" id="matchMsg" aria-live="polite"></p></li>
         <li>捐款後索取收據，收據應記載許可文號、捐贈人、金額與日期。</li>
         <li>若疑似詐騙，撥打 165 反詐騙專線；疑似未經許可勸募，可向所在縣市社會局（處）反映。</li>
       </ol>
+      <details class="report" id="reportBox">
+        <summary>整理反映資料（可複製）</summary>
+        <label class="f">地點（選填）<input id="rpPlace" maxlength="60" autocomplete="off" placeholder="例：台北車站東三門"></label>
+        <div class="row"><button class="ghost" id="rpMake" type="button">產生並複製</button></div>
+        <textarea id="rpText" readonly rows="9" aria-label="反映資料內容" hidden></textarea>
+        <p class="note">內容只在你的瀏覽器產生，本工具不會儲存或送出。若之後交給主管機關，請自行附上照片。</p>
+      </details>
     </div>
     <div class="ask" id="askBox">
       <div class="ask-h"><strong>問法規</strong><span class="note" style="margin:0">從《公益勸募條例》條文檢索後回答，不影響燈號</span></div>
@@ -297,7 +320,7 @@ footer{font-size:13px;color:var(--mut)}
     <thead><tr><th>檢核項目</th><th>依據</th><th>MVP 怎麼做</th></tr></thead>
     <tbody id="lawRows"></tbody>
   </table>
-  <footer style="margin-top:18px">本工具為 2026 NextWave AI 法創黑客松原型，僅協助民眾自行查證，不構成法律意見，也不代表任何團體違法。</footer>
+  <footer style="margin-top:18px">本工具為 2026 NextWave AI 法創黑客松原型，僅協助民眾自行查證，不構成法律意見，也不代表任何團體違法。只適用公益勸募，政治活動、宗教活動的經費募集不適用（公益勸募條例第3條）。本工具不儲存照片。</footer>
 </div></section>
 
 <script>

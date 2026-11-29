@@ -18,6 +18,7 @@
 --red:light-dark(#c4161c,#ff5a5f);--teal:light-dark(#1f5f5b,#5fbfb7);--amber:light-dark(#9a6200,#f0b44c);--green:light-dark(#1d6b3a,#5cc98a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
 /* ── 設定側邊欄：寬螢幕是可左右收合的側欄（收合時留一條窄軌），窄螢幕是滑出的抽屜 ── */
 :root{--rail:56px;--sidew:300px}
@@ -154,6 +155,16 @@ ul.find small{display:block;color:var(--mut);font-size:13px}
 details.all{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
 details.all>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
 @media(max-width:420px){.stamp{width:96px;height:96px;font-size:15px}.verdict{font-size:21px}.sheet{padding:16px}}
+.scope{margin-top:6px}
+.qr{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--panel);font-size:14px}
+.matchmsg{margin:6px 0 0;font-size:15px}
+.matchmsg:empty{display:none}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.report{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.report>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--teal);font-weight:500}
+.report textarea{width:100%;margin-top:10px;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+#form.review .ea{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.absent{font-size:14px;padding:6px 10px}
 .next{margin-top:16px;padding:14px;border-radius:8px;background:var(--panel);font-size:15px}
 .next ol{margin:6px 0 0;padding-left:20px}
 .permit{font-weight:700;white-space:nowrap}
@@ -205,7 +216,7 @@ footer{font-size:13px;color:var(--mut)}
       <button class="ghost" id="resetSettings" type="button">設定恢復預設</button>
     </div>
     <p class="note" id="setNote" role="status"></p>
-    <p class="note">設定只存在這台裝置的瀏覽器，不會上傳。照片不會儲存。</p>
+    <p class="note">設定只存在這台裝置的瀏覽器，不會上傳。本工具不儲存照片。</p>
   </div>
 </aside>
 <div class="scrim" id="scrim" hidden></div>
@@ -213,6 +224,7 @@ footer{font-size:13px;color:var(--mut)}
   <div class="top"><button class="ghost" id="setBtn" type="button" aria-controls="side" aria-expanded="false">設定</button></div>
   <h1>捐前查一下：街頭募款 30 秒查核</h1>
   <p class="lede">拍下募款箱或工作證，AI 讀出上面的標示，系統再依《公益勸募條例》與衛福部規範逐項比對，告訴你「資料齊不齊、期限過了沒、該去哪裡查」。結果只代表標示是否合規，不是對任何團體的指控。</p>
+  <p class="note scope">本工具只適用公益勸募；政治活動、宗教活動的經費募集不適用（公益勸募條例第3條）。</p>
 </div></header>
 
 <main class="band" style="padding-top:8px"><div class="wrap grid">
@@ -224,14 +236,15 @@ footer{font-size:13px;color:var(--mut)}
         <input id="file" type="file" accept="image/*" multiple hidden>
       </label>
       <div class="thumbs" id="thumbs"></div>
+      <p class="qr" id="qrBox" hidden></p>
       <div class="row"><button id="read" disabled>AI 讀取標示</button><button class="ghost" id="demoA" type="button">示範：標示齊全</button><button class="ghost" id="demoB" type="button">示範：可疑情境</button></div>
       <p class="status" id="status"></p>
-      <p class="note" id="aiNote">照片只用來讀取文字，不會儲存。請避開拍到募款人臉部。示範資料為虛構。</p>
+      <p class="note" id="aiNote">本工具不儲存照片；照片只會送 AI 服務讀取一次。請避開拍到募款人臉部。示範資料為虛構。</p>
     </div>
 
     <form class="box" id="form">
       <div class="step"><b>2</b><h3 id="formTitle">確認標示內容（可手動修改）</h3></div>
-      <p class="hint" id="reviewHint" hidden>請確認 AI 讀到的內容，讀錯的地方點「修改」。</p>
+      <p class="hint" id="reviewHint" hidden>請確認 AI 讀到的內容，讀錯的地方點「修改」。照片沒拍到的欄位不計入缺漏；如果在現場確認募款箱上真的沒有，請點「現場確認沒有」。</p>
       <dl class="fields" id="fields"></dl>
       <button class="ghost linkish" id="toManual" type="button" hidden>改用表單逐欄填寫</button>
     </form>
@@ -266,9 +279,19 @@ footer{font-size:13px;color:var(--mut)}
       <strong>下一步</strong>
       <ol>
         <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
+        <li>查完之後，系統上的團體、活動名稱和期間與現場一致嗎？
+          <div class="row" style="margin-top:6px" role="group" aria-label="官方資料是否一致"><button class="ghost" id="matchYes" type="button" aria-pressed="false">一致</button><button class="ghost" id="matchNo" type="button" aria-pressed="false">不一致或查不到</button></div>
+          <p class="matchmsg" id="matchMsg" aria-live="polite"></p></li>
         <li>捐款後索取收據，收據應記載許可文號、捐贈人、金額與日期。</li>
         <li>若疑似詐騙，撥打 165 反詐騙專線；疑似未經許可勸募，可向所在縣市社會局（處）反映。</li>
       </ol>
+      <details class="report" id="reportBox">
+        <summary>整理反映資料（可複製）</summary>
+        <label class="f">地點（選填）<input id="rpPlace" maxlength="60" autocomplete="off" placeholder="例：台北車站東三門"></label>
+        <div class="row"><button class="ghost" id="rpMake" type="button">產生並複製</button></div>
+        <textarea id="rpText" readonly rows="9" aria-label="反映資料內容" hidden></textarea>
+        <p class="note">內容只在你的瀏覽器產生，本工具不會儲存或送出。若之後交給主管機關，請自行附上照片。</p>
+      </details>
     </div>
     <div class="ask" id="askBox">
       <div class="ask-h"><strong>問法規</strong><span class="note" style="margin:0">從《公益勸募條例》條文檢索後回答，不影響燈號</span></div>
@@ -297,7 +320,7 @@ footer{font-size:13px;color:var(--mut)}
     <thead><tr><th>檢核項目</th><th>依據</th><th>MVP 怎麼做</th></tr></thead>
     <tbody id="lawRows"></tbody>
   </table>
-  <footer style="margin-top:18px">本工具為 2026 NextWave AI 法創黑客松原型，僅協助民眾自行查證，不構成法律意見，也不代表任何團體違法。</footer>
+  <footer style="margin-top:18px">本工具為 2026 NextWave AI 法創黑客松原型，僅協助民眾自行查證，不構成法律意見，也不代表任何團體違法。只適用公益勸募，政治活動、宗教活動的經費募集不適用（公益勸募條例第3條）。本工具不儲存照片。</footer>
 </div></section>
 
 <script>
@@ -310,6 +333,8 @@ footer{font-size:13px;color:var(--mut)}
 // ── 權重常數表（T4 調權重時只改這裡，並在註解寫明理由）──
 // v0.1：權重為假設值，待實拍與情境測試校準。
 // v0.2（2026-11-28）：依全國法規資料庫原文更正 ref 條號（專戶 13、收據 16、證件 15、強迫 14），權重未動。
+// v0.3（2026-11-29）：依需求規格新增 FR-07（照片沒拍到不計入缺漏）、FR-13（字軌比對）、FR-15（期間超過一年提醒）。
+//   新增權重皆為提案值，待團隊確認：unseenField 0、unseenKey 2、unknownPrefix 0、overOneYear 0。
 const WEIGHTS = {
   missingPermit: 3,      // 缺許可文號（條例第7條、衛福部標示規範）
   missingEnd: 2,         // 缺勸募期間結束日（衛福部標示規範）
@@ -326,12 +351,41 @@ const WEIGHTS = {
   letter: 1,             // 未出示許可函（條例第15條）
   pressure: 1,           // 催促施壓（條例第14條）
   visualFlag: 1,         // AI 視覺異常，每項
+  unseenField: 0,        // FR-07：照片中沒有看到的欄位，每項（不等於現場沒有標示，故不計分）
+  unseenKey: 2,          // FR-07：許可文號或結束日沒拍到，無法查證 → 至少「需查證」
+  unknownPrefix: 0,      // FR-13：字軌不在已知清單（清單未齊前只提醒、不計分）
+  overOneYear: 0,        // FR-15：標示期間超過一年（條例第12條），只提醒
 };
 
 // 燈號門檻：score <= G_MAX → g；score <= Y_MAX → y；其餘 r
 const THRESHOLDS = { G_MAX: 1, Y_MAX: 4 };
 
 const PERMIT_RE = /字第\s*[0-9０-９]{6,}\s*號/;
+
+// FR-13：已知字軌。只放查證過的；地方主管機關的字軌待團隊提供清單後補上。
+// 衛部救字：衛福部社會救助及社工司核發勸募許可所用字軌（多家團體公開徵信資料可見）。
+const KNOWN_PREFIXES = [
+  { prefix: '衛部救字', issuer: '衛生福利部' },
+];
+const LOCAL_GOV_RE = /^(臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江|北市|中市|南市|高市|竹市|竹縣|嘉市|府)/;
+// 回傳 { prefix, kind: 'central'|'local'|'unknown'|null, issuer }
+function classifyPrefix(permit) {
+  const m = String(permit || '').match(/^\s*(.+?字)第/);
+  if (!m) return { prefix: '', kind: null, issuer: '' };
+  const prefix = m[1].replace(/\s/g, '');
+  const k = KNOWN_PREFIXES.find(x => x.prefix === prefix);
+  if (k) return { prefix, kind: 'central', issuer: k.issuer };
+  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local', issuer: '' };
+  return { prefix, kind: 'unknown', issuer: '' };
+}
+
+// FR-15：結束日是否晚於「開始日的一年後前一天」（條例第12條：期間最長一年）
+function overOneYear(start, end) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false;
+  const [y, m, d] = start.split('-').map(Number);
+  const limit = toISODate(new Date(y + 1, m - 1, d - 1)); // 一年期滿日
+  return end > limit;
+}
 const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|學校|大學|行政法人|醫院/;
 
 const FIELDS = [
@@ -358,6 +412,7 @@ const QS = [
 const LAW = [
   ['必要標示 7 項', '衛福部：募款箱應標示團體名稱、活動名稱、許可文號、勸募期間、聯絡電話及地址、編號及彌封籤', 'AI 讀取後逐欄檢查是否缺漏'],
   ['許可文號', '條例第7條：勸募活動須向主管機關申請許可', '檢查格式，並引導到公益勸募管理系統查證'],
+  ['適用範圍', '條例第3條：政治活動、宗教活動經費的募集不適用本條例', '頁面註明本工具只適用公益勸募'],
   ['勸募期間', '條例第12條：期間最長一年；第24條：逾許可期間仍勸募，經制止仍不遵從者處 4–20 萬元罰鍰', '比對今天日期是否在期間內'],
   ['勸募主體', '條例第5條：限公立學校、行政法人、公益性社團法人、財團法人；個人不得發起', '從團體名稱判斷是否像法定主體'],
   ['收據與專戶', '條例第13、16條：應開立捐款專戶；收受財物應開立收據', '現場問答：收據、是否轉入個人帳戶'],
@@ -381,31 +436,44 @@ function levelOf(score) {
  * @param {Record<string,'yes'|'no'|'na'>} answers 現場問答
  * @param {string[]} visualFlags AI 視覺提示
  * @param {Date|string} today 今天（測試時傳固定值）
+ * @param {string[]} unseen FR-07：照片中沒有看到的欄位 key（AI 留空、使用者尚未確認）。不計入缺漏。
  * @returns {{score:number, level:'g'|'y'|'r'|null, findings:{cls:'bad'|'warn'|'ok',msg:string,ref:string,w:number}[]}}
  *          沒有任何輸入時 level 為 null。
  */
-function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date()) {
+function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date(), unseen = []) {
   const val = k => String(fields[k] ?? '').trim();
   const ans = k => answers[k] || 'na';
   const findings = [];
   let score = 0, filled = 0;
   const add = (cls, msg, ref, w = 0) => { findings.push({ cls, msg, ref, w }); score += w; };
 
-  const missing = [];
+  const missing = [], notSeen = [];
   let missingW = 0;
+  const unseenSet = new Set(unseen);
   for (const f of FIELDS) {
     if (val(f.k)) filled++;
+    else if (unseenSet.has(f.k)) notSeen.push(f);
     else if (f.req) { missing.push(f.l); missingW += f.w; }
   }
   const answered = QS.some(q => ans(q.k) !== 'na');
   if (!filled && !answered && !visualFlags.length) return { score: 0, level: null, findings: [] };
 
   if (missing.length) add(missing.length > 3 ? 'bad' : 'warn', `缺少標示：${missing.join('、')}`, '衛福部募款箱必要標示規範', missingW);
-  else add('ok', '7 項必要標示都有填寫', '衛福部募款箱必要標示規範');
+  else if (!notSeen.length) add('ok', '7 項必要標示都有填寫', '衛福部募款箱必要標示規範');
+  if (notSeen.length) {
+    add('warn', `照片中沒有看到：${notSeen.map(f => f.l).join('、')}（請到現場確認，未計入缺漏）`, '衛福部募款箱必要標示規範', WEIGHTS.unseenField * notSeen.length);
+    if (notSeen.some(f => f.k === 'permit' || f.k === 'end')) add('warn', '許可文號或勸募期間沒有拍到，無法查證', '條例第7條、第24條', WEIGHTS.unseenKey);
+  }
 
   const p = val('permit');
   if (p) {
-    if (PERMIT_RE.test(p)) add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
+    if (PERMIT_RE.test(p)) {
+      add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
+      const c = classifyPrefix(p);
+      if (c.kind === 'central') add('ok', `字軌「${c.prefix}」為${c.issuer}核發勸募許可所用`, '條例第7條：跨縣市勸募向中央主管機關申請');
+      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，請以該縣市社會局資料核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else add('warn', `字軌「${c.prefix}」不在已知的主管機關字軌清單中，請上網核對`, '條例第7條', WEIGHTS.unknownPrefix);
+    }
     else add('warn', '許可文號格式不像主管機關常見文號（應為「○○字第…號」）', '條例第7條', WEIGHTS.badPermitFormat);
   }
 
@@ -415,6 +483,7 @@ function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date(
     else if (s && s > t) add('warn', `勸募期間尚未開始（${s} 起）`, '條例第24條', WEIGHTS.notStarted);
     else add('ok', `今天在勸募期間內（至 ${e}）`, '條例第24條');
   }
+  if (overOneYear(s, e)) add('warn', `標示的勸募期間超過一年（${s} 至 ${e}）`, '條例第12條：勸募活動期間最長為一年', WEIGHTS.overOneYear);
 
   const o = val('org');
   if (o) {
@@ -1096,6 +1165,60 @@ function migrateLegacyBig(flag) {
   return flag === '1' ? { font: 'l', simple: true } : {};
 }
 
+// ── 依需求規格（v0.3）新增的純函式 ──
+const MAX_PHOTOS = 3;
+// FR-01：只收圖片、最多 3 張；回報略過的數量讓介面提示
+function pickImages(list, max = MAX_PHOTOS) {
+  const all = [...list];
+  const imgs = all.filter(f => String(f.type || '').startsWith('image/'));
+  return { files: imgs.slice(0, max), nonImage: all.length - imgs.length, over: Math.max(0, imgs.length - max) };
+}
+
+// FR-02：縮到最長邊 ≤ max，不放大
+function fitSize(w, h, max = 1600) {
+  const k = Math.min(1, max / Math.max(w, h));
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
+// FR-23／NFR-03：AI 回答若出現紅線用語，改寫掉並回報（介面會加註提示）
+function redactRedline(text) {
+  const str = String(text ?? '');
+  const hit = /詐騙/.test(str); // redline-ok：偵測用
+  return { text: hit ? str.replace(/詐騙/g, '［不當用語已移除］') : str, hit }; // redline-ok
+}
+
+// FR-28：只接受衛福部網域、https 的 QR Code 連結，其餘一律不給連結
+function officialQR(raw) {
+  try {
+    const u = new URL(String(raw).trim());
+    if (u.protocol !== 'https:') return null;
+    if (!(u.hostname === 'mohw.gov.tw' || u.hostname.endsWith('.mohw.gov.tw'))) return null;
+    return u.href;
+  } catch (e) { return null; }
+}
+
+// FR-29：整理反映資料（純文字，可複製）。只陳述標示與現場狀況，不下結論、不寫紅線用語。
+function buildReport({ when, place = '', fields = {}, findings = [], level, photos = 0 }) {
+  const lv = LEVEL_TEXT[level]?.tag || '未判定';
+  const issues = findings.filter(f => f.cls !== 'ok');
+  const lines = [
+    '【街頭勸募標示查核紀錄】',
+    `時間：${when}`,
+    `地點：${place.trim() || '（未填）'}`,
+    `勸募團體名稱：${fields.org || '（未見）'}`,
+    `勸募活動名稱：${fields.activity || '（未見）'}`,
+    `許可文號：${fields.permit || '（未見）'}`,
+    `勸募期間：${fields.start || '？'} 至 ${fields.end || '？'}`,
+    `募款箱編號：${fields.boxno || '（未見）'}`,
+    `查核結果：${lv}（僅代表標示是否齊全，需以主管機關紀錄為準）`,
+    '標示不齊或需查證的項目：',
+    ...(issues.length ? issues.map((f, i) => `${i + 1}. ${f.msg}（${f.ref}）`) : ['（無）']),
+    `照片：${photos ? `拍攝 ${photos} 張，請另行附上` : '無'}（本工具不儲存照片）`,
+    '反映管道：所在縣市社會局（處）；衛福部公益勸募管理系統 https://sasw.mohw.gov.tw/app39/',
+  ];
+  return lines.join('\n');
+}
+
 // ── src/app.js ──
 // 介面層：只負責 DOM、照片處理與呼叫 AI；判斷一律交給 rules.js 的 evaluate()。
 
@@ -1109,7 +1232,7 @@ let settings = { ...DEFAULT_SETTINGS }; // 介面設定，實際載入在檔案�
 const reduceMotion = () => settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const scrollOpt = block => ({ behavior: reduceMotion() ? 'auto' : 'smooth', block });
 $('#lawRows').innerHTML = LAW.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
-$('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
+$('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost absent" data-k="${f.k}" hidden>現場確認沒有<span class="sr">${f.l}</span></button><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
 $('#qs').innerHTML = QS.map(q => `<div class="q"><span>${q.l}</span><span class="seg" role="radiogroup" aria-label="${q.l}">${[['yes', '是'], ['no', '否'], ['na', '不確定']].map(([v, t]) => `<label><input type="radio" name="q_${q.k}" value="${v}" ${v === 'na' ? 'checked' : ''}>${t}</label>`).join('')}</span></div>`).join('');
 
 // ── 現場問答：一次一題（手機預設，或設定強制）；否則列表。兩種版面共用同一組 radio，答案不會遺失。 ──
@@ -1142,8 +1265,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const val = k => ($('#f_' + k).value || '').trim();
 const ans = k => (document.querySelector(`input[name="q_${k}"]:checked`) || {}).value || 'na';
 
-// 欄位來源：'ai' AI 讀到｜'missing-in-photo' AI 留空（照片中沒有看到）｜'user' 使用者改過。
-// 目前只用於顯示；計分仍把空欄位當「缺少標示」（STATUS §5.2，待團隊決定）。
+// 欄位來源：'ai' AI 讀到｜'missing-in-photo' AI 留空（照片中沒有看到）｜'absent' 使用者在現場確認沒有｜'user' 使用者改過。
+// FR-07：'missing-in-photo' 且仍為空的欄位不計入缺漏；'absent'、'user'、手動模式的空欄位照常計分。
 const fieldSource = {};
 let reviewMode = false;
 function setReview(on) {
@@ -1159,9 +1282,14 @@ function renderReview() {
   for (const f of FIELDS) {
     const v = val(f.k), src = fieldSource[f.k], el = $('#v_' + f.k);
     el.textContent = '';
-    if (v) el.append(v); else { const m = document.createElement('span'); m.className = 'miss'; m.textContent = src === 'user' ? '（已清空）' : '照片中沒有看到'; el.append(m); }
-    if (src === 'ai' && v) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'AI 讀到'; el.append(t); }
-    if (src === 'user') { const t = document.createElement('span'); t.className = 'tag user'; t.textContent = '已手動修改'; el.append(t); }
+    const tag = (cls, t) => { const x = document.createElement('span'); x.className = cls; x.textContent = t; el.append(x); };
+    if (v) el.append(v); else tag('miss', src === 'user' ? '（已清空）' : src === 'absent' ? '現場確認沒有標示' : '照片中沒有看到（不計分）');
+    if (src === 'ai' && v) tag('tag', 'AI 讀到');
+    if (src === 'user') tag('tag user', '已手動修改');
+    const ab = $('#fr_' + f.k).querySelector('.absent');
+    ab.hidden = !!v || !(src === 'missing-in-photo' || src === 'absent');
+    ab.firstChild.textContent = src === 'absent' ? '改回沒拍到' : '現場確認沒有';
+    ab.setAttribute('aria-pressed', String(src === 'absent'));
   }
 }
 function openEdit(k) {
@@ -1175,6 +1303,8 @@ function closeEdit(k, focusBtn) {
   renderReview(); if (focusBtn) btn.focus();
 }
 $('#fields').addEventListener('click', e => {
+  const a = e.target.closest('.absent');
+  if (a) { const k = a.dataset.k; fieldSource[k] = fieldSource[k] === 'absent' ? 'missing-in-photo' : 'absent'; update(); a.focus(); return; }
   const b = e.target.closest('.edit'); if (!b) return;
   const k = b.dataset.k; $('#fr_' + k).classList.contains('editing') ? closeEdit(k, true) : openEdit(k);
 });
@@ -1200,9 +1330,12 @@ function collect() {
   return { fields, answers };
 }
 
+const unseenKeys = () => FIELDS.filter(f => fieldSource[f.k] === 'missing-in-photo' && !val(f.k)).map(f => f.k);
+let lastResult = null;
 function update() {
   const { fields, answers } = collect();
-  const r = evaluate(fields, answers, visualFlags, new Date());
+  const r = evaluate(fields, answers, visualFlags, new Date(), unseenKeys());
+  lastResult = r;
   lastFindings = r.findings.filter(f => f.cls !== 'ok');
   renderChips();
   renderReview();
@@ -1270,10 +1403,32 @@ $('#demoB').onclick = () => loadDemo('B', '已載入可疑情境示範（虛構�
 
 let files = [];
 const status = (m, err) => { const s = $('#status'); s.textContent = m; s.className = 'status' + (err ? ' err' : ''); };
+let photosSent = false; // NFR-07：同一組照片只送 AI 一次
+const readLabel = () => { $('#read').textContent = photosSent ? '已讀取（照片只送出一次）' : 'AI 讀取標示'; $('#read').disabled = !files.length || !sampler || photosSent; };
 function setFiles(list) {
-  files = [...list].filter(f => f.type.startsWith('image/')).slice(0, 3);
+  const r = pickImages(list);
+  files = r.files; photosSent = false;
   $('#thumbs').innerHTML = ''; for (const f of files) { const i = new Image(); i.alt = '已選照片'; i.src = URL.createObjectURL(f); $('#thumbs').appendChild(i); }
-  $('#read').disabled = !files.length || !sampler;
+  const skip = [r.nonImage && `略過 ${r.nonImage} 個非圖片檔`, r.over && `最多 ${MAX_PHOTOS} 張，略過第 ${MAX_PHOTOS + 1} 張起的 ${r.over} 張`].filter(Boolean);
+  status(files.length ? `已選 ${files.length} 張照片${skip.length ? '；' + skip.join('；') : ''}。` : skip.length ? skip.join('；') + '。' : '', !files.length && skip.length);
+  readLabel(); scanQR(files);
+}
+// FR-28：在瀏覽器本機辨識照片中的 QR Code，只有衛福部網域才給連結；不支援的瀏覽器就不顯示
+async function scanQR(list) {
+  const box = $('#qrBox'); box.hidden = true; box.textContent = '';
+  if (!list.length || !('BarcodeDetector' in window)) return;
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    const codes = [];
+    for (const f of list) { const bmp = await createImageBitmap(f); codes.push(...(await det.detect(bmp)).map(c => c.rawValue)); }
+    if (list !== files || !codes.length) return;
+    const official = codes.map(officialQR).find(Boolean);
+    if (official) {
+      box.append('照片中的 QR Code 指向衛福部網站：');
+      const a = document.createElement('a'); a.href = official; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '開啟官方活動頁面'; box.append(a);
+    } else box.textContent = '照片中有 QR Code，但不是衛福部網站的連結，本工具不提供開啟；請改到公益勸募管理系統查詢，也不要掃碼付款到個人帳戶。';
+    box.hidden = false;
+  } catch (e) { /* 辨識失敗不影響其他流程 */ }
 }
 $('#file').addEventListener('change', e => setFiles(e.target.files));
 const dz = $('#drop');
@@ -1284,15 +1439,15 @@ dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on')
 // 照片先縮到最長邊 1600px、JPEG q=0.85；照片不儲存
 async function shrink(f) {
   try {
-    const b = await createImageBitmap(f); const k = Math.min(1, 1600 / Math.max(b.width, b.height));
-    const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    const b = await createImageBitmap(f); const z = fitSize(b.width, b.height, 1600);
+    const c = document.createElement('canvas'); c.width = z.w; c.height = z.h; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
     return await new Promise(r => c.toBlob(x => r(x || f), 'image/jpeg', .85));
   } catch (e) { return f; }
 }
 
 let sampler = null;
 $('#read').onclick = async () => {
-  if (!sampler || !files.length) return;
+  if (!sampler || !files.length || photosSent) return;
   $('#read').disabled = true; status('AI 讀取中…');
   try {
     const lim = await sampler.limits?.().catch(() => null);
@@ -1302,6 +1457,7 @@ $('#read').onclick = async () => {
     try { out = await sampler.json(PROMPT, { images: imgs, modelTier: 'default' }); }
     catch (e) { if (e && e.text) out = parseModelJSON(e.text); else throw e; }
     if (!out || typeof out !== 'object') throw new Error('格式不符');
+    photosSent = true;
     const clean = cleanExtraction(out);
     fill(clean, true);
     const got = FIELDS.filter(f => clean[f.k]).length;
@@ -1309,10 +1465,10 @@ $('#read').onclick = async () => {
   } catch (e) {
     const c = e && e.code;
     status(c === 'not_granted' ? '未授權使用 AI，請改為手動填寫。' : c === 'rate_limited' ? '使用太頻繁，請稍後再試。' : '讀取失敗，請換一張清楚的照片或手動填寫。', 1);
-  } finally { $('#read').disabled = !files.length; }
+  } finally { readLabel(); }
 };
 $('#copy').onclick = async () => {
-  const p = val('permit'); if (!p) { status('尚未有許可文號可複製。', 1); return; }
+  const p = val('permit'); if (!p) { $('#copy').textContent = '尚未有文號'; status('尚未有文號可複製，請到系統用團體名稱查詢。', 1); setTimeout(() => $('#copy').textContent = '複製許可文號', 1500); return; }
   try { await navigator.clipboard.writeText(p); $('#copy').textContent = '已複製'; } catch (e) { $('#copy').textContent = '請手動複製'; }
   setTimeout(() => $('#copy').textContent = '複製許可文號', 1500);
 };
@@ -1320,8 +1476,24 @@ $('#copy').onclick = async () => {
 (async () => {
   try { sampler = await window.claude?.use?.('sample'); } catch (e) { sampler = null; }
   if (!sampler) $('#aiNote').textContent = '此檢視無法使用 AI 讀取照片，請直接在第 2 步手動填寫，或使用示範資料。示範資料為虛構。';
-  $('#read').disabled = !files.length || !sampler;
+  readLabel();
 })();
+
+// 流程圖第二個判斷點：查完官方紀錄後資料是否一致（只給建議，不改分數）
+function setMatch(v) {
+  $('#matchYes').setAttribute('aria-pressed', String(v === 'yes')); $('#matchNo').setAttribute('aria-pressed', String(v === 'no'));
+  $('#matchMsg').textContent = v === 'yes' ? '可以捐款，記得索取載明許可文號的收據。' : v === 'no' ? '建議暫緩捐款。可向所在縣市社會局（處）反映，下方可以整理反映資料；若已有財物損失，可撥打 165 專線。' : '';
+}
+$('#matchYes').onclick = () => setMatch('yes');
+$('#matchNo').onclick = () => { setMatch('no'); $('#reportBox').open = true; };
+
+// FR-29：整理反映資料
+$('#rpMake').onclick = async () => {
+  const t = buildReport({ when: new Date().toLocaleString('zh-TW', { hour12: false }), place: $('#rpPlace').value, fields: collect().fields, findings: lastResult ? lastResult.findings : [], level: lastResult && lastResult.level, photos: files.length });
+  const ta = $('#rpText'); ta.value = t; ta.hidden = false; ta.rows = Math.min(16, t.split('\n').length + 1);
+  try { await navigator.clipboard.writeText(t); $('#rpMake').textContent = '已複製'; } catch (e) { ta.select(); $('#rpMake').textContent = '請手動複製下方文字'; }
+  setTimeout(() => $('#rpMake').textContent = '產生並複製', 2000);
+};
 
 // ── 問法規（RAG）：檢索條文 → 只依條文生成 → 檢查引用。不影響燈號。 ──
 const LAW_INDEX = buildIndex(LAW_DOCS);
@@ -1378,11 +1550,13 @@ async function ask(q) {
     tagLine(AI_TAG);
     ans.textContent = '依條文整理說明中…';
     const context = lastFindings.map(f => f.msg);
-    const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = text; } });
+    const r = await sampler(buildPrompt(q, hits, context), { modelTier: 'default', onText: ({ text }) => { if (seq === askSeq) ans.textContent = redactRedline(text).text; } });
     if (seq !== askSeq) return;
-    renderAnswer(ans, r.text);
-    const c = checkCitations(r.text, hits);
-    if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
+    const red = redactRedline(r.text); // FR-23：回答不得含紅線用語
+    renderAnswer(ans, red.text);
+    const c = checkCitations(red.text, hits);
+    if (red.hit) warn('這段說明用了不適當的指控用語，已自動移除。結果只代表標示是否齊全，請以下方條文原文為準。');
+    else if (!c.ok) warn(`這段說明${c.unknown.length ? `引用了下方沒有列出的條文（${c.unknown.join('、')}），這部分可能不正確` : '沒有標出條文依據'}，請以下方條文原文為準。`);
   } catch (e) {
     if (seq !== askSeq) return;
     const code = e && e.code;
@@ -1452,7 +1626,8 @@ $('#resetSettings').onclick = () => { settings = normalizeSettings({ open: setti
 $('#resetData').onclick = () => {
   for (const f of FIELDS) { $('#f_' + f.k).value = ''; delete fieldSource[f.k]; }
   for (const q of QS) document.querySelector(`input[name="q_${q.k}"][value="na"]`).checked = true;
-  visualFlags = []; files = []; $('#thumbs').innerHTML = ''; $('#file').value = ''; $('#read').disabled = true;
+  visualFlags = []; files = []; photosSent = false; $('#thumbs').innerHTML = ''; $('#file').value = ''; readLabel(); $('#qrBox').hidden = true;
+  setMatch(''); $('#rpPlace').value = ''; $('#rpText').value = ''; $('#rpText').hidden = true; $('#reportBox').open = false;
   setReview(false); showQ(0); status('');
   askSeq++; $('#askQ').value = ''; $('#askAns').textContent = ''; $('#askSrc').innerHTML = ''; $('#askTag').hidden = $('#askWarn').hidden = true; $('#askBtn').disabled = false;
   update(); setNote('已清空這次填寫的內容。');
