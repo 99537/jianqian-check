@@ -3,15 +3,18 @@ import { FIELDS, QS, LAW, THRESHOLDS, evaluate } from './rules.js';
 import { PROMPT, cleanExtraction, parseModelJSON } from './prompt.js';
 import { LAW_DOCS } from './laws.js';
 import { demoData } from './demos.js';
-import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG } from './view.js';
+import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG, SETTING_OPTIONS, DEFAULT_SETTINGS, normalizeSettings, migrateLegacyBig } from './view.js';
 import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite, citeTag } from './rag.js';
 
 const $ = s => document.querySelector(s);
+let settings = { ...DEFAULT_SETTINGS }; // 介面設定，實際載入在檔案最後
+const reduceMotion = () => settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scrollOpt = block => ({ behavior: reduceMotion() ? 'auto' : 'smooth', block });
 $('#lawRows').innerHTML = LAW.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 $('#fields').innerHTML = FIELDS.map(f => `<div class="fr" id="fr_${f.k}"><dt>${f.l}</dt><dd class="v" id="v_${f.k}"></dd><dd class="ed"><label class="f"><span class="fl">${f.l}</span><input id="f_${f.k}" type="${f.t || 'text'}" ${f.ph ? `placeholder="${f.ph}"` : ''} autocomplete="off"></label></dd><dd class="ea"><button type="button" class="ghost edit" data-k="${f.k}" aria-expanded="false" aria-controls="f_${f.k}">修改<span class="sr">${f.l}</span></button></dd></div>`).join('');
 $('#qs').innerHTML = QS.map(q => `<div class="q"><span>${q.l}</span><span class="seg" role="radiogroup" aria-label="${q.l}">${[['yes', '是'], ['no', '否'], ['na', '不確定']].map(([v, t]) => `<label><input type="radio" name="q_${q.k}" value="${v}" ${v === 'na' ? 'checked' : ''}>${t}</label>`).join('')}</span></div>`).join('');
 
-// ── 現場問答：手機（< 600px）一次一題；寬版維持列表。兩種版面共用同一組 radio，答案不會遺失。 ──
+// ── 現場問答：一次一題（手機預設，或設定強制）；否則列表。兩種版面共用同一組 radio，答案不會遺失。 ──
 const narrow = matchMedia('(max-width: 599px)');
 let qi = 0;
 function showQ(i) {
@@ -23,14 +26,14 @@ function showQ(i) {
 }
 function nextQ() {
   if (qi < QS.length - 1) { showQ(qi + 1); const r = document.querySelector('#qs .q.cur input:checked'); r && r.focus({ preventScroll: true }); }
-  else $('#sheet').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  else $('#sheet').scrollIntoView(scrollOpt('start'));
 }
 $('#qPrev').onclick = () => showQ(qi - 1);
 $('#qNext').onclick = nextQ;
 let qTimer = 0;
 // 只有點／觸「選項標籤」才自動跳題；鍵盤方向鍵切換選項時（click 只落在 input 上）不跳，避免誤跳
 $('#qs').addEventListener('click', e => {
-  if (!narrow.matches || !e.target.closest('.seg label') || e.target.tagName === 'INPUT') return;
+  if (!document.documentElement.classList.contains('qone') || !e.target.closest('.seg label') || e.target.tagName === 'INPUT') return;
   clearTimeout(qTimer); qTimer = setTimeout(nextQ, 250);
 });
 showQ(0);
@@ -109,7 +112,6 @@ function update() {
 }
 
 const li = f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`;
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let action = null;
 function render(r) {
   const st = $('#stamp'), bar = $('#bar');
@@ -145,7 +147,7 @@ $('#primary').addEventListener('click', async e => {
   if (!action) return;
   if (action.kind === 'scroll') {
     e.preventDefault();
-    $('#next').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }); $('#next').focus({ preventScroll: true });
+    $('#next').scrollIntoView(scrollOpt('start')); $('#next').focus({ preventScroll: true });
   } else if (action.copy) {
     try { await navigator.clipboard.writeText(val('permit')); status('已複製許可文號，到官方系統貼上即可查詢。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
   }
@@ -163,7 +165,7 @@ function loadDemo(w, msg) {
   const d = demoData(w, new Date());
   setQ(d.answers); fill({ ...d.fields, visual_flags: d.visual_flags }, true); // 示範＝模擬 AI 讀取結果
   status(msg);
-  if (matchMedia('(max-width: 860px)').matches) $('#sheet').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+  if (matchMedia('(max-width: 860px)').matches) $('#sheet').scrollIntoView(scrollOpt('start'));
 }
 $('#demoA').onclick = () => loadDemo('A', '已載入示範資料（虛構，模擬 AI 讀取結果）。');
 $('#demoB').onclick = () => loadDemo('B', '已載入可疑情境示範（虛構，模擬 AI 讀取結果）。');
@@ -246,7 +248,7 @@ const warn = t => { const el = $('#askWarn'); el.textContent = t || ''; el.hidde
 function jumpTo(tag) {
   const li = srcByTag.get(tag); if (!li) return;
   li.querySelector('details').open = true;
-  li.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  li.scrollIntoView(scrollOpt('center'));
   li.querySelector('summary').focus({ preventScroll: true });
   li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 1600);
 }
@@ -293,12 +295,70 @@ async function ask(q) {
 }
 renderChips();
 
-// ── 字放大（長輩友善）：偏好存在 localStorage，讀寫失敗就當作關閉 ──
-const BIG_KEY = 'jqcx-big';
-function setBig(on, save) {
-  document.documentElement.classList.toggle('big', on);
-  $('#bigBtn').setAttribute('aria-pressed', String(on));
-  if (save) { try { localStorage.setItem(BIG_KEY, on ? '1' : '0'); } catch (e) { /* 無法儲存就只在這次有效 */ } }
+// ── 設定側邊欄：字體大小、深淺色、問答顯示、簡化結果卡、減少動畫。只影響呈現，不影響判斷。 ──
+const SET_KEY = 'jqcx-settings';
+const wide = matchMedia('(min-width: 1100px)');
+const hostTheme = document.documentElement.getAttribute('data-theme'); // 宿主（claude.ai）若有設定，「跟隨系統」時還原
+const LABELS = { font: ['標準', '大', '特大'], theme: ['跟隨系統', '淺色', '深色'], qmode: ['自動', '一次一題', '全部列出'] };
+for (const [k, id] of [['font', '#setFont'], ['theme', '#setTheme'], ['qmode', '#setQmode']]) {
+  $(id).setAttribute('role', 'radiogroup');
+  $(id).innerHTML = SETTING_OPTIONS[k].map((v, i) => `<label><input type="radio" name="set_${k}" value="${v}">${LABELS[k][i]}</label>`).join('');
 }
-$('#bigBtn').onclick = () => setBig(!document.documentElement.classList.contains('big'), true);
-try { setBig(localStorage.getItem(BIG_KEY) === '1', false); } catch (e) { setBig(false, false); }
+function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* 無法儲存就只在這次有效 */ } }
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SET_KEY);
+    if (raw) return normalizeSettings(JSON.parse(raw));
+    return normalizeSettings(migrateLegacyBig(localStorage.getItem('jqcx-big')));
+  } catch (e) { return normalizeSettings({}); }
+}
+function applySettings() {
+  const h = document.documentElement, s = settings;
+  h.classList.toggle('fs-l', s.font === 'l'); h.classList.toggle('fs-xl', s.font === 'xl');
+  if (s.theme === 'system') { hostTheme ? h.setAttribute('data-theme', hostTheme) : h.removeAttribute('data-theme'); }
+  else h.setAttribute('data-theme', s.theme);
+  h.classList.toggle('qone', s.qmode === 'one' || (s.qmode === 'auto' && narrow.matches));
+  h.classList.toggle('simple', s.simple);
+  h.classList.toggle('reduce', s.motion);
+  for (const k of ['font', 'theme', 'qmode']) { const r = document.querySelector(`input[name="set_${k}"][value="${s[k]}"]`); if (r) r.checked = true; }
+  $('#setSimple').checked = s.simple; $('#setMotion').checked = s.motion;
+}
+function setOpen(open, { save = true, focus = true } = {}) {
+  const side = $('#side'), body = $('#sideBody');
+  side.classList.toggle('open', open);
+  document.documentElement.classList.toggle('side-open', open);
+  body.inert = !open;
+  for (const b of [$('#sideTog'), $('#setBtn')]) b.setAttribute('aria-expanded', String(open));
+  $('#sideTog').setAttribute('aria-label', open ? '收合設定' : '開啟設定');
+  $('#scrim').hidden = !open || wide.matches;
+  if (save && wide.matches) { settings.open = open; saveSettings(); } // 只有寬螢幕記住展開狀態
+  if (focus) (open ? body.querySelector('input:checked, input, button') : (wide.matches ? $('#sideTog') : $('#setBtn')))?.focus();
+}
+$('#sideTog').onclick = () => setOpen(!$('#side').classList.contains('open'));
+$('#setBtn').onclick = () => setOpen(true);
+$('#scrim').onclick = () => setOpen(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#side').classList.contains('open') && !wide.matches) setOpen(false); });
+wide.addEventListener('change', () => setOpen(wide.matches && settings.open, { save: false, focus: false }));
+narrow.addEventListener('change', applySettings);
+$('#side').addEventListener('change', e => {
+  const t = e.target; e.stopPropagation(); // 設定變更不觸發重新判定
+  const m = t.name && t.name.match(/^set_(\w+)$/);
+  if (m) settings[m[1]] = t.value;
+  else if (t.id === 'setSimple') settings.simple = t.checked;
+  else if (t.id === 'setMotion') settings.motion = t.checked;
+  settings = normalizeSettings(settings); applySettings(); saveSettings();
+});
+$('#side').addEventListener('input', e => e.stopPropagation());
+const setNote = m => { $('#setNote').textContent = m; setTimeout(() => { if ($('#setNote').textContent === m) $('#setNote').textContent = ''; }, 3000); };
+$('#resetSettings').onclick = () => { settings = normalizeSettings({ open: settings.open }); applySettings(); saveSettings(); setNote('設定已恢復預設。'); };
+$('#resetData').onclick = () => {
+  for (const f of FIELDS) { $('#f_' + f.k).value = ''; delete fieldSource[f.k]; }
+  for (const q of QS) document.querySelector(`input[name="q_${q.k}"][value="na"]`).checked = true;
+  visualFlags = []; files = []; $('#thumbs').innerHTML = ''; $('#file').value = ''; $('#read').disabled = true;
+  setReview(false); showQ(0); status('');
+  askSeq++; $('#askQ').value = ''; $('#askAns').textContent = ''; $('#askSrc').innerHTML = ''; $('#askTag').hidden = $('#askWarn').hidden = true; $('#askBtn').disabled = false;
+  update(); setNote('已清空這次填寫的內容。');
+};
+settings = loadSettings();
+applySettings();
+setOpen(wide.matches && settings.open, { save: false, focus: false });

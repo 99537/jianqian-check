@@ -62,3 +62,17 @@ test('AI 說明標示：寫明僅供參考、以條文為準、不影響燈號',
   for (const t of [AI_TAG, SRC_TAG]) { assert.match(t, /參考/); assert.match(t, /不影響查核燈號/); }
   assert.match(AI_TAG, /AI/);
 });
+
+import { normalizeSettings, migrateLegacyBig, DEFAULT_SETTINGS, FONT_ZOOM, SETTING_OPTIONS } from '../src/view.js';
+test('normalizeSettings：壞值退回預設，合法值保留', () => {
+  assert.deepEqual(normalizeSettings(null), DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeSettings('x'), DEFAULT_SETTINGS);
+  const s = normalizeSettings({ font: 'xl', theme: 'dark', qmode: 'one', simple: true, motion: 'yes', open: true, evil: '<script>' });
+  assert.deepEqual(s, { font: 'xl', theme: 'dark', qmode: 'one', simple: true, motion: false, open: true });
+  assert.equal(normalizeSettings({ font: 'huge' }).font, 'm');
+  for (const f of SETTING_OPTIONS.font) assert.ok(FONT_ZOOM[f] >= 1 && FONT_ZOOM[f] <= 1.3);
+});
+test('舊版字放大設定可轉換', () => {
+  assert.deepEqual(migrateLegacyBig('1'), { font: 'l', simple: true });
+  assert.deepEqual(migrateLegacyBig(null), {});
+});

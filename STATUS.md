@@ -24,10 +24,10 @@
 | U2 核對答案樣式 | ✅ 完成 | AI 讀取後改成摘要清單，每欄標示「AI 讀到／照片中沒有看到／已手動修改」；`fieldSource` 已記錄，**計分未改** |
 | U3 手機一次一題 | ✅ 完成 | < 600px 一次一題、大按鈕、自動跳題；寬版維持列表 |
 | U4 AI 說明標示 | ✅ 完成 | 回答上方固定標示「僅供參考、以條文為準、不影響燈號」；引用可點；引用錯誤改為提示框 |
-| U5 字放大 | ✅ 完成 | 頁首切換，全頁約 1.25 倍；偏好存 localStorage |
+| U5 字放大 → 設定側邊欄 | ✅ 完成 | 可左右收合的設定側邊欄：字體大小（標準／大／特大）、外觀（跟隨系統／淺色／深色）、現場問答顯示（自動／一次一題／全部列出）、簡化結果卡、減少動畫、清空填寫內容、設定恢復預設；偏好存 localStorage |
 
 驗證方式：
-- `npm test`：40 項測試全部通過（規則 15、情境 2、評測計分 6、RAG 9、介面 8）。介面測試含示範 A／B 的 `evaluate()` 快照比對（`tests/demo_snapshot.json`）。
+- `npm test`：42 項測試全部通過（規則 15、情境 2、評測計分 6、RAG 9、介面 10）。介面測試含示範 A／B 的 `evaluate()` 快照比對（`tests/demo_snapshot.json`）。
 - 介面改版（U1–U5）另用 headless Chrome 比對改版前後：示範 A、示範 B、手動改文號三種情況的燈號、分數、判斷項目完全相同，沒有 console 錯誤。截圖在 `docs/screenshots/`，設計依據在 `docs/ui-design-rationale.md`。
 - 用 headless Chrome 把新舊兩版放在一起跑示範 A、示範 B，以及手動改文號三種情況。燈號、分數和每條判斷都一致，沒有 console 錯誤。只有日期不同，原因是修好了 v0.1 的一個 bug（見 §5.1）。
 
@@ -78,7 +78,7 @@ src/laws.js         法條語料（RAG 知識庫）
 src/rag.js          RAG：tokenize、BM25 檢索、查詢改寫、提示詞、引用檢查
 src/demos.js        示範資料（虛構），抽成純資料以便快照測試
 src/view.js         結果卡呈現用純函式：燈號文字、主要原因、主要行動、引用切分
-src/app.js          介面：DOM、照片縮圖、呼叫 AI、核對清單、一次一題、問法規、字放大
+src/app.js          介面：DOM、照片縮圖、呼叫 AI、核對清單、一次一題、問法規、設定側邊欄
 src/template.html   HTML＋CSS 外殼
 build.mjs           → dist/index.html（要發佈的就是這個）
 tests/              rules / scenarios / score / rag / view 測試；scenarios.json 是情境表

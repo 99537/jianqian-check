@@ -44,3 +44,26 @@ export function splitCitations(text) {
 
 export const AI_TAG = 'AI 白話說明，僅供參考，以下方條文原文為準；不影響查核燈號。';
 export const SRC_TAG = '以下為相關條文原文，僅供參考；不影響查核燈號。';
+
+// ── 設定（側邊欄）：只影響呈現，不影響判斷 ──
+export const SETTING_OPTIONS = {
+  font: ['m', 'l', 'xl'],              // 標準／大／特大
+  theme: ['system', 'light', 'dark'],  // 跟隨系統／淺色／深色
+  qmode: ['auto', 'one', 'all'],       // 現場問答：自動／一次一題／全部列出
+};
+export const FONT_ZOOM = { m: 1, l: 1.15, xl: 1.3 };
+export const DEFAULT_SETTINGS = { font: 'm', theme: 'system', qmode: 'auto', simple: false, motion: false, open: false };
+
+// 把存下來的設定（可能是舊版、壞掉或被竄改的 JSON）整理成合法值
+export function normalizeSettings(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const s = { ...DEFAULT_SETTINGS };
+  for (const [k, opts] of Object.entries(SETTING_OPTIONS)) if (opts.includes(o[k])) s[k] = o[k];
+  for (const k of ['simple', 'motion', 'open']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  return s;
+}
+
+// 舊版 U5「字放大」(localStorage 'jqcx-big' = '1') 轉成新設定
+export function migrateLegacyBig(flag) {
+  return flag === '1' ? { font: 'l', simple: true } : {};
+}
