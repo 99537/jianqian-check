@@ -42,7 +42,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC
 .side:not(.open) .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);opacity:0}
 .side .gear{margin:0 8px 10px;width:auto;border-top:1px solid var(--line);border-radius:0 0 12px 12px;padding-top:6px;min-height:54px}
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(20,14,8,.4)}
-:is(#aiBox,#form,#qsBox,#sheet,#next,#askBox,#how,#basis){scroll-margin-top:16px}
+:is(#aiBox,#form,#qsBox,#sheet,#next,#askBox,#how,#basis){scroll-margin-top:calc(var(--flowh) + 16px)}
 @media(min-width:1100px){
  body{padding-left:var(--rail);transition:padding-left .25s ease}
  html.side-open body{padding-left:var(--sidew)}
@@ -100,13 +100,16 @@ h3{font-size:19px;margin-bottom:8px}
 header.band{padding-bottom:22px}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 32px;align-items:center}
 .hero-art{width:clamp(180px,22vw,260px);height:auto;display:block}
-@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr);text-align:center}.hero-art{margin:4px auto 0;width:210px;grid-row:2}.lede,.scope{margin-inline:auto;text-align:start}.flow{justify-content:center}}
-.flow{list-style:none;display:flex;align-items:flex-start;gap:18px;padding:0;margin:20px 0 0}
-.flow li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:15px;width:84px}
-.flow i{width:44px;height:44px;border-radius:50%;background:var(--pri-soft);color:var(--pri);border:2px solid var(--pri);display:grid;place-items:center}
-.flow i svg{width:22px;height:22px}
-.flow li+li::before{content:"";position:absolute;top:21px;left:-34px;width:50px;height:2px;background:var(--pri);opacity:.55}
-.flow li+li::after{content:"";position:absolute;top:17px;left:6px;width:8px;height:8px;border:solid var(--pri);border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.75}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr);text-align:center}.hero-art{margin:4px auto 0;width:210px;grid-row:2}.lede,.scope{margin-inline:auto;text-align:start}}
+/* 查核流程：釘選在畫面最上方 */
+:root{--flowh:68px}
+.flowbar{position:sticky;top:0;z-index:35;height:var(--flowh);display:flex;justify-content:center;align-items:center;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.flow{list-style:none;display:flex;align-items:flex-start;gap:22px;padding:0;margin:0}
+.flow li{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:13px;line-height:1.3;width:72px}
+.flow i{width:34px;height:34px;border-radius:50%;background:var(--pri-soft);color:var(--pri);border:2px solid var(--pri);display:grid;place-items:center}
+.flow i svg{width:18px;height:18px}
+.flow li+li::before{content:"";position:absolute;top:16px;left:-37px;width:52px;height:2px;background:var(--pri);opacity:.55}
+.flow li+li::after{content:"";position:absolute;top:12px;left:7px;width:8px;height:8px;border:solid var(--pri);border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.75}
 .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:start}
 @media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
 .box{border:1px solid var(--line);border-radius:22px;padding:20px;background:var(--card);box-shadow:var(--shadow)}
@@ -178,7 +181,7 @@ html.qone #qs .seg label{min-height:56px;font-size:17px}
 .status{font-size:14px;color:var(--teal);min-height:1.4em;margin-top:8px;font-weight:500}
 .status.err{color:var(--red)}
 /* 結果卡 */
-.sheet{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow)}
+.sheet{position:sticky;top:calc(var(--flowh) + 16px);background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:var(--shadow)}
 @media(max-width:860px){.sheet{position:static}}
 .sheet-h{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:var(--panel);border:2px solid transparent}
 .sheet:has(.stamp.g) .sheet-h{background:var(--soft-g);border-color:var(--green)}
@@ -308,11 +311,11 @@ footer::before{content:"i";flex:none;width:22px;height:22px;border-radius:50%;bo
     <p class="note">設定只存在這台裝置的瀏覽器，不會上傳。本工具不儲存照片。</p>
   </div>
 </dialog>
+<div class="flowbar" id="flowbar"><ol class="flow" aria-label="查核流程"><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg></i>AI 讀</li><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 8h14M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0z"/></svg></i>規則判</li><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></i>官方證</li></ol></div>
 <header class="band"><div class="wrap">
   <div class="top"><button class="ghost" id="navBtn" type="button" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>目錄</button><button class="icon-btn" id="gearTop" type="button" aria-haspopup="dialog" aria-controls="setDlg" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <div class="hero"><div>
   <h1>捐前查一下<span class="sr">：</span><span class="sub">街頭募款 30 秒查核</span></h1>
-  <ol class="flow" aria-label="查核流程"><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.5"/></svg></i>AI 讀</li><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M7 20h10M5 8h14M7 8l-3 6a3 3 0 0 0 6 0zM17 8l-3 6a3 3 0 0 0 6 0z"/></svg></i>規則判</li><li><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></i>官方證</li></ol>
   <p class="lede">拍下募款箱或工作證，AI 讀出上面的標示，系統再依《公益勸募條例》與衛福部規範逐項比對，告訴你「資料齊不齊、期限過了沒、該去哪裡查」。結果只代表標示是否合規，不是對任何團體的指控。</p>
   <p class="note scope">本工具只適用公益勸募；政治活動、宗教活動的經費募集不適用（公益勸募條例第3條）。</p>
   </div>
