@@ -400,17 +400,23 @@ wide.addEventListener('change', () => { setOpen(wide.matches && settings.open, {
 narrow.addEventListener('change', applySettings);
 
 // 點目錄 → 捲到該區塊並把焦點移過去（螢幕閱讀器也會跟著到）
-$('#navList').addEventListener('click', e => {
+function navClick(e) {
   const a = e.target.closest('a[data-t]'); if (!a) return;
   e.preventDefault();
   const t = document.getElementById(a.dataset.t); if (!t) return;
   if (!wide.matches) setOpen(false);
   t.scrollIntoView(scrollOpt('start')); t.focus({ preventScroll: true });
   markCurrent(a.dataset.t);
-});
+}
+$('#navList').addEventListener('click', navClick);
+$('#tabbar').addEventListener('click', navClick); // 底部選單（窄螢幕）
 // 目前位置標示：取最後一個頂端已經捲過畫面上緣的區塊；寬螢幕的結果卡是固定欄，不參與判斷
 const NAV_IDS = [...document.querySelectorAll('#navList a')].map(a => a.dataset.t);
-function markCurrent(id) { for (const a of document.querySelectorAll('#navList a')) a.setAttribute('aria-current', String(a.dataset.t === id)); }
+function markCurrent(id) {
+  for (const a of document.querySelectorAll('#navList a')) a.setAttribute('aria-current', String(a.dataset.t === id));
+  // 底部選單項目較少，一個項目涵蓋相鄰區塊（data-also）
+  for (const a of document.querySelectorAll('#tabbar a')) a.setAttribute('aria-current', String(a.dataset.t === id || (a.dataset.also || '').split(' ').includes(id)));
+}
 function spy() {
   const sticky = getComputedStyle($('#sheet')).position === 'sticky';
   let cur = NAV_IDS[0];
@@ -426,7 +432,7 @@ function spy() {
 let spyRaf = 0;
 addEventListener('scroll', () => { cancelAnimationFrame(spyRaf); spyRaf = requestAnimationFrame(spy); }, { passive: true });
 // 簡化結果卡時，問法規被收起，目錄也一起隱藏該項
-function syncNav() { for (const a of document.querySelectorAll('#navList a')) { const t = document.getElementById(a.dataset.t); a.parentElement.hidden = !t || getComputedStyle(t).display === 'none'; } }
+function syncNav() { for (const a of document.querySelectorAll('#tabbar a')) { const t = document.getElementById(a.dataset.t); a.hidden = !t || getComputedStyle(t).display === 'none'; } for (const a of document.querySelectorAll('#navList a')) { const t = document.getElementById(a.dataset.t); a.parentElement.hidden = !t || getComputedStyle(t).display === 'none'; } }
 
 // 齒輪 → 設定對話框
 const dlg = $('#setDlg');
@@ -434,9 +440,10 @@ let dlgReturn = null;
 function openSettings(from) { dlgReturn = from; if (!wide.matches) setOpen(false); dlg.showModal(); (dlg.querySelector('input:checked') || dlg.querySelector('input'))?.focus(); }
 $('#gearRail').onclick = e => openSettings(e.currentTarget);
 $('#gearTop').onclick = e => openSettings(e.currentTarget);
+$('#gearTab').onclick = e => openSettings(e.currentTarget);
 $('#setClose').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); // 點背景關閉
-dlg.addEventListener('close', () => { (dlgReturn && dlgReturn.offsetParent ? dlgReturn : $('#gearTop').offsetParent ? $('#gearTop') : $('#gearRail')).focus(); });
+dlg.addEventListener('close', () => { (dlgReturn && dlgReturn.offsetParent ? dlgReturn : $('#gearTab').offsetParent ? $('#gearTab') : $('#gearRail')).focus(); });
 dlg.addEventListener('change', e => {
   const t = e.target; e.stopPropagation(); // 設定變更不觸發重新判定
   const m = t.name && t.name.match(/^set_(\w+)$/);
