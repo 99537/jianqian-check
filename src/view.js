@@ -18,13 +18,27 @@ export function topReasons(findings, n = 3) {
     .map(x => x.f);
 }
 
-// 主要行動：依燈號給一個按鈕
-export function primaryAction(level, permit) {
-  const hasPermit = !!String(permit || '').trim();
-  const hint = hasPermit ? '' : '沒有讀到許可文號，請到系統用團體名稱查。';
+// 公益勸募管理系統的查詢頁都接受 GET 參數，可以直接帶入文號或團體名稱
+// （勸募活動：qestNo＝許可文號；勸募團體：qdisplayName＝團體名稱。2026-11-29 實測可用）
+export const SASW = {
+  activity: 'https://sasw.mohw.gov.tw/app39/fundactivity/fundactivityIndex',
+  group: 'https://sasw.mohw.gov.tw/app39/fundgroup/fundgroupIndex',
+  violation: 'https://sasw.mohw.gov.tw/app39/violation/violationIndex',
+};
+export function saswLink(permit, org) {
+  const p = String(permit || '').trim(), o = String(org || '').trim();
+  if (p) return { href: `${SASW.activity}?qestNo=${encodeURIComponent(p)}`, by: 'permit' };
+  if (o) return { href: `${SASW.group}?qdisplayName=${encodeURIComponent(o)}`, by: 'org' };
+  return { href: SASW_URL, by: 'none' };
+}
+
+// 主要行動：依燈號給一個按鈕；查詢連結直接帶入文號（沒有文號就帶團體名稱）
+export function primaryAction(level, permit, org) {
+  const link = saswLink(permit, org);
+  const hint = link.by === 'permit' ? '' : link.by === 'org' ? '沒有讀到許可文號，已改用團體名稱查詢。' : '沒有讀到許可文號，請到系統用團體名稱查。';
   if (level === 'r') return { kind: 'scroll', label: '暫緩捐款，看怎麼處理', href: '#next', hint: '' };
-  if (level === 'g') return { kind: 'link', label: '查官方紀錄再捐', href: SASW_URL, copy: hasPermit, hint };
-  if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: SASW_URL, copy: hasPermit, hint };
+  if (level === 'g') return { kind: 'link', label: '查官方紀錄再捐', href: link.href, copy: link.by === 'permit', hint };
+  if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: link.href, copy: link.by === 'permit', hint };
   return null;
 }
 
@@ -117,6 +131,7 @@ export function buildReport({ when, place = '', fields = {}, findings = [], leve
     '標示不齊或需查證的項目：',
     ...(issues.length ? issues.map((f, i) => `${i + 1}. ${f.msg}（${f.ref}）`) : ['（無）']),
     `照片：${photos ? `拍攝 ${photos} 張，請另行附上` : '無'}（本工具不儲存照片）`,
+    `官方查詢：${saswLink(fields.permit, fields.org).href}`,
     '反映管道：所在縣市社會局（處）；衛福部公益勸募管理系統 https://sasw.mohw.gov.tw/app39/',
   ];
   return lines.join('\n');

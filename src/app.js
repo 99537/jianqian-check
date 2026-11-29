@@ -3,7 +3,7 @@ import { FIELDS, QS, LAW, THRESHOLDS, evaluate } from './rules.js';
 import { PROMPT, cleanExtraction, parseModelJSON } from './prompt.js';
 import { LAW_DOCS } from './laws.js';
 import { demoData } from './demos.js';
-import { LEVEL_TEXT, topReasons, primaryAction, splitCitations, AI_TAG, SRC_TAG, SETTING_OPTIONS, DEFAULT_SETTINGS, normalizeSettings, migrateLegacyBig,
+import { LEVEL_TEXT, topReasons, primaryAction, saswLink, splitCitations, AI_TAG, SRC_TAG, SETTING_OPTIONS, DEFAULT_SETTINGS, normalizeSettings, migrateLegacyBig,
   pickImages, fitSize, redactRedline, officialQR, buildReport, MAX_PHOTOS } from './view.js';
 import { buildIndex, searchWithRewrite, buildPrompt, checkCitations, rewritePrompt, parseRewrite, citeTag } from './rag.js';
 
@@ -119,7 +119,10 @@ function update() {
   lastFindings = r.findings.filter(f => f.cls !== 'ok');
   renderChips();
   renderReview();
-  render(r.level ? { ...r, p: fields.permit } : null);
+  render(r.level ? { ...r, p: fields.permit, org: fields.org } : null);
+  const sl = saswLink(fields.permit, fields.org);
+  $('#saswLink').href = sl.href;
+  $('#saswBy').textContent = sl.by === 'permit' ? '查詢許可文號' : sl.by === 'org' ? '用團體名稱查詢（沒有讀到許可文號）' : '查詢許可文號';
 }
 
 const li = f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`;
@@ -136,12 +139,12 @@ function render(r) {
   const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T.tag}<span>分數 ${r.score}</span>`;
   if (prev !== st.className && !reduceMotion()) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
   $('#verdict').textContent = T.verdict; $('#summary').textContent = T.summary;
-  action = primaryAction(lv, r.p);
+  action = primaryAction(lv, r.p, r.org);
   const pa = $('#primary');
   pa.textContent = action.label; pa.href = action.href;
   if (action.kind === 'link') { pa.target = '_blank'; pa.rel = 'noopener'; } else { pa.removeAttribute('target'); pa.removeAttribute('rel'); }
   $('#act').className = 'act ' + lv; $('#act').hidden = false;
-  $('#actHint').textContent = action.hint || (action.copy ? '點按鈕會先幫你複製許可文號，到系統貼上即可查詢。' : '');
+  $('#actHint').textContent = action.hint || (action.copy ? '會直接開啟這個許可文號在官方系統的查詢結果，也會幫你複製文號。' : '');
   // 第二層：主要原因（最多 3 條，附出處）
   const top = topReasons(r.findings);
   $('#reasons').innerHTML = top.map(li).join('');
@@ -160,7 +163,7 @@ $('#primary').addEventListener('click', async e => {
     e.preventDefault();
     $('#next').scrollIntoView(scrollOpt('start')); $('#next').focus({ preventScroll: true });
   } else if (action.copy) {
-    try { await navigator.clipboard.writeText(val('permit')); status('已複製許可文號，到官方系統貼上即可查詢。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
+    try { await navigator.clipboard.writeText(val('permit')); status('已開啟官方查詢結果，並複製許可文號。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
   }
 });
 document.addEventListener('input', update); document.addEventListener('change', update);

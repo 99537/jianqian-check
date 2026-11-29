@@ -19,14 +19,14 @@
 | FR-10 兩組虛構示範 | P0 | ✅ | `demos.js` | 快照測試；headless：A 低風險 0 分、B 高風險 19 分 |
 | FR-11 必要標示缺漏計分 | P0 | ✅ | `rules.js` | 情境測試 |
 | FR-12 文號格式 | P0 | ✅ | `PERMIT_RE` | 單元測試 |
-| FR-13 字軌比對 | P1 | 🟡 機制完成，清單待補 | `KNOWN_PREFIXES`、`classifyPrefix`；`unknownPrefix=0` | 單元測試；情境 S23。清單目前只有查證過的「衛部救字」，地方主管機關字軌等團隊提供 |
+| FR-13 字軌比對 | P1 | 🟡 機制完成，已收錄 7 個實際字軌 | `KNOWN_PREFIXES`、`classifyPrefix`；`unknownPrefix=0` | 單元測試；情境 S23。字軌清單取自衛福部公益勸募管理系統「勸募活動」實際資料（2026-11-29 抽樣），包括衛部救字、南市社團字、中市社團字、府社團字、府社救字、府社區合字、府社行一字；其他縣市待補 |
 | FR-14 期間比對（本地日期） | P0 | ✅ | `rules.js` | 邊界測試：結束日為今天 → 期間內；為昨天 → 逾期 |
 | FR-15 期間超過一年提醒 | P1 | ✅（只提醒不計分，待團隊確認） | `overOneYear`、`overOneYear=0` | 單元測試（含閏年邊界）；情境 S22 |
 | FR-16 法定勸募主體 | P0 | ✅ | `LEGAL_ORG_RE` | 情境測試 |
 | FR-17 問答與視覺異常計分 | P0 | ✅ | `WEIGHTS` | 情境測試 |
 | FR-18 燈號門檻 | P0 | ✅ | `THRESHOLDS` | 23 個情境全部符合 |
 | FR-19 理由與依據排序 | P0 | ✅ | `evaluate`、結果卡 | 「每項都有依據」測試 |
-| FR-20 下一步、無文號提示 | P0 | ✅ | 結果卡「下一步」 | headless：沒有文號時，按鈕顯示「尚未有文號」 |
+| FR-20 下一步、無文號提示 | P0 | ✅ | 結果卡「下一步」；`view.js` `saswLink` | headless：沒有文號時，按鈕顯示「尚未有文號」。查詢連結直接帶入文號（`qestNo`）或團體名稱（`qdisplayName`），已用真實文號在官方網站實測可以查到；另附違規公告連結 |
 | FR-21 白話改寫 | P1 | ⏳ 待實測 | `rag.js` `rewritePrompt` | 需 API 金鑰跑 `npm run eval:rag:rewrite` |
 | FR-22 BM25 前 4 條 | P1 | ✅ | `rag.js` | 調參題 hit@3 16/16 |
 | FR-23 只依條文回答、不含「詐騙」 | P1 | ✅ 防護完成；回答品質待實測 | `buildPrompt` 指示＋`redactRedline` 輸出端過濾 | 單元測試；headless：模擬 AI 回答含紅線用語 → 被移除並顯示提示框 |

@@ -113,10 +113,15 @@ test('FR-07：文號或結束日沒拍到 → 至少需查證，但不亮紅燈'
 });
 test('FR-13：字軌分類', () => {
   assert.equal(classifyPrefix('衛部救字第1131361234號').kind, 'central');
-  assert.equal(classifyPrefix('新北府社字第1131361234號').kind, 'local');
+  assert.equal(classifyPrefix('新北府社字第1131361234號').kind, 'local-guess');
+  // 公益勸募管理系統上實際出現的寫法
+  assert.deepEqual(classifyPrefix('南市社團字第1151670101號'), { prefix: '南市社團字', kind: 'local', issuer: '臺南市政府' });
+  assert.equal(classifyPrefix('105.7.13衛部救字第1051362188號').kind, 'central');
+  assert.equal(classifyPrefix('11年3月21日南市社團字第1110264996號').prefix, '南市社團字');
+  assert.equal(classifyPrefix('府社行一字第1152608864號').kind, 'local');
   assert.equal(classifyPrefix('某某字第1131361234號').kind, 'unknown');
   assert.equal(classifyPrefix('核准中').kind, null);
-  assert.ok(KNOWN_PREFIXES.every(k => k.prefix.endsWith('字') && k.issuer));
+  assert.ok(KNOWN_PREFIXES.every(k => k.prefix.endsWith('字') && k.issuer && ['central', 'local'].includes(k.kind)));
   const r = evaluate({ ...F3, permit: '某某字第1150000001號' }, OKA, [], '2026-06-15');
   assert.ok(r.findings.some(x => x.cls === 'warn' && /不在已知/.test(x.msg)));
 });
@@ -130,4 +135,10 @@ test('FR-15：期間超過一年提醒（條例第12條）', () => {
 });
 test('NFR-14：檢核依據表註明適用範圍（條例第3條）', () => {
   assert.ok(LAW.some(r => /第3條/.test(r[1]) && /政治/.test(r[1]) && /宗教/.test(r[1])));
+});
+
+test('勸募主體：公益勸募管理系統上的真實團體名稱都通過', () => {
+  for (const o of ['嘉義市日好慈善會', '社團法人中華民國大慈功德會', '台中市優力卡社區服務協會', '財團法人台南市私立天主教瑞復益智中心'])
+    assert.ok(!evaluate({ ...F3, org: o }, OKA, [], '2026-06-15').findings.some(x => /法定勸募主體/.test(x.msg)), o);
+  assert.ok(evaluate({ ...F3, org: '愛心流浪動物救援' }, OKA, [], '2026-06-15').findings.some(x => /法定勸募主體/.test(x.msg)));
 });

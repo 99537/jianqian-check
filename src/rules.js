@@ -34,20 +34,27 @@ export const THRESHOLDS = { G_MAX: 1, Y_MAX: 4 };
 
 export const PERMIT_RE = /字第\s*[0-9０-９]{6,}\s*號/;
 
-// FR-13：已知字軌。只放查證過的；地方主管機關的字軌待團隊提供清單後補上。
-// 衛部救字：衛福部社會救助及社工司核發勸募許可所用字軌（多家團體公開徵信資料可見）。
+// FR-13：已知字軌。只收錄在衛福部公益勸募管理系統「勸募活動」實際出現過的字軌
+// （2026-11-29 抽樣 https://sasw.mohw.gov.tw/app39/fundactivity/fundactivityIndex）。其他縣市待補。
 export const KNOWN_PREFIXES = [
-  { prefix: '衛部救字', issuer: '衛生福利部' },
+  { prefix: '衛部救字', issuer: '衛生福利部', kind: 'central' },
+  { prefix: '南市社團字', issuer: '臺南市政府', kind: 'local' },
+  { prefix: '中市社團字', issuer: '臺中市政府', kind: 'local' },
+  { prefix: '府社團字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社救字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社區合字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社行一字', issuer: '縣（市）政府', kind: 'local' },
 ];
 const LOCAL_GOV_RE = /^(臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江|北市|中市|南市|高市|竹市|竹縣|嘉市|府)/;
-// 回傳 { prefix, kind: 'central'|'local'|'unknown'|null, issuer }
+// 回傳 { prefix, kind: 'central'|'local'|'local-guess'|'unknown'|null, issuer }
+// 文號前面可能帶日期（系統上常見「105.7.13衛部救字第…」「11年3月21日南市社團字第…」），先去掉日期再取字軌
 export function classifyPrefix(permit) {
-  const m = String(permit || '').match(/^\s*(.+?字)第/);
+  const m = String(permit || '').replace(/\s/g, '').match(/([^0-9０-９.／/年月日-]+字)第/);
   if (!m) return { prefix: '', kind: null, issuer: '' };
-  const prefix = m[1].replace(/\s/g, '');
+  const prefix = m[1];
   const k = KNOWN_PREFIXES.find(x => x.prefix === prefix);
-  if (k) return { prefix, kind: 'central', issuer: k.issuer };
-  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local', issuer: '' };
+  if (k) return { prefix, kind: k.kind, issuer: k.issuer };
+  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local-guess', issuer: '' };
   return { prefix, kind: 'unknown', issuer: '' };
 }
 
@@ -58,7 +65,9 @@ export function overOneYear(start, end) {
   const limit = toISODate(new Date(y + 1, m - 1, d - 1)); // 一年期滿日
   return end > limit;
 }
-export const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|學校|大學|行政法人|醫院/;
+// 條例第5條＋公益勸募管理系統「團體類型」：公立學校、行政法人、公益性社團法人、財團法人。
+// 社團法人常省略「社團法人」字樣，名稱以「會」結尾（如「○○慈善會」「○○功德會」，系統上皆為公益性社團法人）。
+export const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|慈善會|功德會|總會|會$|學校|大學|行政法人|醫院/;
 
 export const FIELDS = [
   { k: 'org', l: '勸募團體名稱', w: WEIGHTS.missingOther, req: 1 },
@@ -143,7 +152,8 @@ export function evaluate(fields = {}, answers = {}, visualFlags = [], today = ne
       add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
       const c = classifyPrefix(p);
       if (c.kind === 'central') add('ok', `字軌「${c.prefix}」為${c.issuer}核發勸募許可所用`, '條例第7條：跨縣市勸募向中央主管機關申請');
-      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，請以該縣市社會局資料核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」為地方主管機關（${c.issuer}）核發勸募許可所用`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else if (c.kind === 'local-guess') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，但不在已收錄清單，請上網核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
       else add('warn', `字軌「${c.prefix}」不在已知的主管機關字軌清單中，請上網核對`, '條例第7條', WEIGHTS.unknownPrefix);
     }
     else add('warn', '許可文號格式不像主管機關常見文號（應為「○○字第…號」）', '條例第7條', WEIGHTS.badPermitFormat);

@@ -302,7 +302,7 @@ footer{font-size:13px;color:var(--mut)}
     <div class="next" id="next" tabindex="-1">
       <strong>下一步</strong>
       <ol>
-        <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
+        <li>到<a id="saswLink" href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a><span id="saswBy">查詢許可文號</span><span id="permitShow"></span>，核對團體、活動名稱與期間是否一致；也可以看看<a href="https://sasw.mohw.gov.tw/app39/violation/violationIndex" target="_blank" rel="noopener">違規公告</a>。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
         <li>查完之後，系統上的團體、活動名稱和期間與現場一致嗎？
           <div class="row" style="margin-top:6px" role="group" aria-label="官方資料是否一致"><button class="ghost" id="matchYes" type="button" aria-pressed="false">一致</button><button class="ghost" id="matchNo" type="button" aria-pressed="false">不一致或查不到</button></div>
           <p class="matchmsg" id="matchMsg" aria-live="polite"></p></li>

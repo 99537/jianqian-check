@@ -302,7 +302,7 @@ footer{font-size:13px;color:var(--mut)}
     <div class="next" id="next" tabindex="-1">
       <strong>下一步</strong>
       <ol>
-        <li>到<a href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a>查詢許可文號<span id="permitShow"></span>，核對團體、活動名稱與期間是否一致。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
+        <li>到<a id="saswLink" href="https://sasw.mohw.gov.tw/app39/" target="_blank" rel="noopener">衛福部公益勸募管理系統</a><span id="saswBy">查詢許可文號</span><span id="permitShow"></span>，核對團體、活動名稱與期間是否一致；也可以看看<a href="https://sasw.mohw.gov.tw/app39/violation/violationIndex" target="_blank" rel="noopener">違規公告</a>。<div class="row" style="margin-top:6px"><button class="ghost" id="copy" type="button">複製許可文號</button></div></li>
         <li>查完之後，系統上的團體、活動名稱和期間與現場一致嗎？
           <div class="row" style="margin-top:6px" role="group" aria-label="官方資料是否一致"><button class="ghost" id="matchYes" type="button" aria-pressed="false">一致</button><button class="ghost" id="matchNo" type="button" aria-pressed="false">不一致或查不到</button></div>
           <p class="matchmsg" id="matchMsg" aria-live="polite"></p></li>
@@ -386,20 +386,27 @@ const THRESHOLDS = { G_MAX: 1, Y_MAX: 4 };
 
 const PERMIT_RE = /字第\s*[0-9０-９]{6,}\s*號/;
 
-// FR-13：已知字軌。只放查證過的；地方主管機關的字軌待團隊提供清單後補上。
-// 衛部救字：衛福部社會救助及社工司核發勸募許可所用字軌（多家團體公開徵信資料可見）。
+// FR-13：已知字軌。只收錄在衛福部公益勸募管理系統「勸募活動」實際出現過的字軌
+// （2026-11-29 抽樣 https://sasw.mohw.gov.tw/app39/fundactivity/fundactivityIndex）。其他縣市待補。
 const KNOWN_PREFIXES = [
-  { prefix: '衛部救字', issuer: '衛生福利部' },
+  { prefix: '衛部救字', issuer: '衛生福利部', kind: 'central' },
+  { prefix: '南市社團字', issuer: '臺南市政府', kind: 'local' },
+  { prefix: '中市社團字', issuer: '臺中市政府', kind: 'local' },
+  { prefix: '府社團字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社救字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社區合字', issuer: '縣（市）政府', kind: 'local' },
+  { prefix: '府社行一字', issuer: '縣（市）政府', kind: 'local' },
 ];
 const LOCAL_GOV_RE = /^(臺北|台北|新北|桃園|臺中|台中|臺南|台南|高雄|基隆|新竹|苗栗|彰化|南投|雲林|嘉義|屏東|宜蘭|花蓮|臺東|台東|澎湖|金門|連江|北市|中市|南市|高市|竹市|竹縣|嘉市|府)/;
-// 回傳 { prefix, kind: 'central'|'local'|'unknown'|null, issuer }
+// 回傳 { prefix, kind: 'central'|'local'|'local-guess'|'unknown'|null, issuer }
+// 文號前面可能帶日期（系統上常見「105.7.13衛部救字第…」「11年3月21日南市社團字第…」），先去掉日期再取字軌
 function classifyPrefix(permit) {
-  const m = String(permit || '').match(/^\s*(.+?字)第/);
+  const m = String(permit || '').replace(/\s/g, '').match(/([^0-9０-９.／/年月日-]+字)第/);
   if (!m) return { prefix: '', kind: null, issuer: '' };
-  const prefix = m[1].replace(/\s/g, '');
+  const prefix = m[1];
   const k = KNOWN_PREFIXES.find(x => x.prefix === prefix);
-  if (k) return { prefix, kind: 'central', issuer: k.issuer };
-  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local', issuer: '' };
+  if (k) return { prefix, kind: k.kind, issuer: k.issuer };
+  if (LOCAL_GOV_RE.test(prefix)) return { prefix, kind: 'local-guess', issuer: '' };
   return { prefix, kind: 'unknown', issuer: '' };
 }
 
@@ -410,7 +417,9 @@ function overOneYear(start, end) {
   const limit = toISODate(new Date(y + 1, m - 1, d - 1)); // 一年期滿日
   return end > limit;
 }
-const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|學校|大學|行政法人|醫院/;
+// 條例第5條＋公益勸募管理系統「團體類型」：公立學校、行政法人、公益性社團法人、財團法人。
+// 社團法人常省略「社團法人」字樣，名稱以「會」結尾（如「○○慈善會」「○○功德會」，系統上皆為公益性社團法人）。
+const LEGAL_ORG_RE = /財團法人|社團法人|基金會|協會|學會|促進會|聯合會|慈善會|功德會|總會|會$|學校|大學|行政法人|醫院/;
 
 const FIELDS = [
   { k: 'org', l: '勸募團體名稱', w: WEIGHTS.missingOther, req: 1 },
@@ -495,7 +504,8 @@ function evaluate(fields = {}, answers = {}, visualFlags = [], today = new Date(
       add('ok', '許可文號格式符合常見樣式（仍須上網核對）', '條例第7條');
       const c = classifyPrefix(p);
       if (c.kind === 'central') add('ok', `字軌「${c.prefix}」為${c.issuer}核發勸募許可所用`, '條例第7條：跨縣市勸募向中央主管機關申請');
-      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，請以該縣市社會局資料核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else if (c.kind === 'local') add('ok', `字軌「${c.prefix}」為地方主管機關（${c.issuer}）核發勸募許可所用`, '條例第7條：單一縣市勸募向地方主管機關申請');
+      else if (c.kind === 'local-guess') add('ok', `字軌「${c.prefix}」看起來是地方主管機關，但不在已收錄清單，請上網核對`, '條例第7條：單一縣市勸募向地方主管機關申請');
       else add('warn', `字軌「${c.prefix}」不在已知的主管機關字軌清單中，請上網核對`, '條例第7條', WEIGHTS.unknownPrefix);
     }
     else add('warn', '許可文號格式不像主管機關常見文號（應為「○○字第…號」）', '條例第7條', WEIGHTS.badPermitFormat);
@@ -1139,13 +1149,27 @@ function topReasons(findings, n = 3) {
     .map(x => x.f);
 }
 
-// 主要行動：依燈號給一個按鈕
-function primaryAction(level, permit) {
-  const hasPermit = !!String(permit || '').trim();
-  const hint = hasPermit ? '' : '沒有讀到許可文號，請到系統用團體名稱查。';
+// 公益勸募管理系統的查詢頁都接受 GET 參數，可以直接帶入文號或團體名稱
+// （勸募活動：qestNo＝許可文號；勸募團體：qdisplayName＝團體名稱。2026-11-29 實測可用）
+const SASW = {
+  activity: 'https://sasw.mohw.gov.tw/app39/fundactivity/fundactivityIndex',
+  group: 'https://sasw.mohw.gov.tw/app39/fundgroup/fundgroupIndex',
+  violation: 'https://sasw.mohw.gov.tw/app39/violation/violationIndex',
+};
+function saswLink(permit, org) {
+  const p = String(permit || '').trim(), o = String(org || '').trim();
+  if (p) return { href: `${SASW.activity}?qestNo=${encodeURIComponent(p)}`, by: 'permit' };
+  if (o) return { href: `${SASW.group}?qdisplayName=${encodeURIComponent(o)}`, by: 'org' };
+  return { href: SASW_URL, by: 'none' };
+}
+
+// 主要行動：依燈號給一個按鈕；查詢連結直接帶入文號（沒有文號就帶團體名稱）
+function primaryAction(level, permit, org) {
+  const link = saswLink(permit, org);
+  const hint = link.by === 'permit' ? '' : link.by === 'org' ? '沒有讀到許可文號，已改用團體名稱查詢。' : '沒有讀到許可文號，請到系統用團體名稱查。';
   if (level === 'r') return { kind: 'scroll', label: '暫緩捐款，看怎麼處理', href: '#next', hint: '' };
-  if (level === 'g') return { kind: 'link', label: '查官方紀錄再捐', href: SASW_URL, copy: hasPermit, hint };
-  if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: SASW_URL, copy: hasPermit, hint };
+  if (level === 'g') return { kind: 'link', label: '查官方紀錄再捐', href: link.href, copy: link.by === 'permit', hint };
+  if (level === 'y') return { kind: 'link', label: '先查官方紀錄', href: link.href, copy: link.by === 'permit', hint };
   return null;
 }
 
@@ -1238,6 +1262,7 @@ function buildReport({ when, place = '', fields = {}, findings = [], level, phot
     '標示不齊或需查證的項目：',
     ...(issues.length ? issues.map((f, i) => `${i + 1}. ${f.msg}（${f.ref}）`) : ['（無）']),
     `照片：${photos ? `拍攝 ${photos} 張，請另行附上` : '無'}（本工具不儲存照片）`,
+    `官方查詢：${saswLink(fields.permit, fields.org).href}`,
     '反映管道：所在縣市社會局（處）；衛福部公益勸募管理系統 https://sasw.mohw.gov.tw/app39/',
   ];
   return lines.join('\n');
@@ -1363,7 +1388,10 @@ function update() {
   lastFindings = r.findings.filter(f => f.cls !== 'ok');
   renderChips();
   renderReview();
-  render(r.level ? { ...r, p: fields.permit } : null);
+  render(r.level ? { ...r, p: fields.permit, org: fields.org } : null);
+  const sl = saswLink(fields.permit, fields.org);
+  $('#saswLink').href = sl.href;
+  $('#saswBy').textContent = sl.by === 'permit' ? '查詢許可文號' : sl.by === 'org' ? '用團體名稱查詢（沒有讀到許可文號）' : '查詢許可文號';
 }
 
 const li = f => `<li class="${f.cls}">${esc(f.msg)}<small>${esc(f.ref)}</small></li>`;
@@ -1380,12 +1408,12 @@ function render(r) {
   const prev = st.className; st.className = 'stamp ' + lv; st.innerHTML = `${T.tag}<span>分數 ${r.score}</span>`;
   if (prev !== st.className && !reduceMotion()) { st.classList.add('pop'); setTimeout(() => st.classList.remove('pop'), 350); }
   $('#verdict').textContent = T.verdict; $('#summary').textContent = T.summary;
-  action = primaryAction(lv, r.p);
+  action = primaryAction(lv, r.p, r.org);
   const pa = $('#primary');
   pa.textContent = action.label; pa.href = action.href;
   if (action.kind === 'link') { pa.target = '_blank'; pa.rel = 'noopener'; } else { pa.removeAttribute('target'); pa.removeAttribute('rel'); }
   $('#act').className = 'act ' + lv; $('#act').hidden = false;
-  $('#actHint').textContent = action.hint || (action.copy ? '點按鈕會先幫你複製許可文號，到系統貼上即可查詢。' : '');
+  $('#actHint').textContent = action.hint || (action.copy ? '會直接開啟這個許可文號在官方系統的查詢結果，也會幫你複製文號。' : '');
   // 第二層：主要原因（最多 3 條，附出處）
   const top = topReasons(r.findings);
   $('#reasons').innerHTML = top.map(li).join('');
@@ -1404,7 +1432,7 @@ $('#primary').addEventListener('click', async e => {
     e.preventDefault();
     $('#next').scrollIntoView(scrollOpt('start')); $('#next').focus({ preventScroll: true });
   } else if (action.copy) {
-    try { await navigator.clipboard.writeText(val('permit')); status('已複製許可文號，到官方系統貼上即可查詢。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
+    try { await navigator.clipboard.writeText(val('permit')); status('已開啟官方查詢結果，並複製許可文號。'); } catch (err) { status('無法自動複製，請手動輸入許可文號。', 1); }
   }
 });
 document.addEventListener('input', update); document.addEventListener('change', update);

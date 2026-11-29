@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { evaluate } from '../src/rules.js';
 import { demoData } from '../src/demos.js';
-import { topReasons, primaryAction, LEVEL_TEXT, SASW_URL } from '../src/view.js';
+import { topReasons, primaryAction, LEVEL_TEXT, SASW_URL, saswLink } from '../src/view.js';
 
 const snap = JSON.parse(readFileSync(new URL('./demo_snapshot.json', import.meta.url)));
 const today = new Date(2026, 10, 29);
@@ -32,14 +32,21 @@ test('每條主要原因都附出處', () => {
   for (const f of topReasons(snap.B.findings)) assert.ok(f.ref && f.ref.length > 0);
 });
 
-test('primaryAction：依燈號給行動，沒有文號時提示用團體名稱查', () => {
-  assert.equal(primaryAction('g', 'x').href, SASW_URL);
-  assert.equal(primaryAction('g', 'x').label, '查官方紀錄再捐');
-  assert.equal(primaryAction('y', '衛部救字第1').copy, true);
-  assert.equal(primaryAction('y', '').copy, false);
-  assert.match(primaryAction('y', '').hint, /團體名稱/);
+test('primaryAction：依燈號給行動，查詢連結直接帶入文號或團體名稱', () => {
+  const g = primaryAction('g', '衛部救字第1151364708號', 'X');
+  assert.equal(g.label, '查官方紀錄再捐'); assert.equal(g.copy, true);
+  assert.equal(g.href, 'https://sasw.mohw.gov.tw/app39/fundactivity/fundactivityIndex?qestNo=' + encodeURIComponent('衛部救字第1151364708號'));
+  const y = primaryAction('y', '', '嘉義市日好慈善會');
+  assert.equal(y.copy, false); assert.match(y.hint, /團體名稱/);
+  assert.equal(y.href, 'https://sasw.mohw.gov.tw/app39/fundgroup/fundgroupIndex?qdisplayName=' + encodeURIComponent('嘉義市日好慈善會'));
+  assert.equal(primaryAction('y', '', '').href, SASW_URL);
   assert.equal(primaryAction('r', 'x').kind, 'scroll');
   assert.equal(primaryAction(null, ''), null);
+});
+test('saswLink：特殊字元會被編碼，不會插入其他參數', () => {
+  const u = new URL(saswLink('a&qorg=b#x').href);
+  assert.equal(u.searchParams.get('qestNo'), 'a&qorg=b#x'); assert.equal(u.searchParams.get('qorg'), null);
+  assert.equal(u.hostname, 'sasw.mohw.gov.tw');
 });
 
 test('用語紅線：介面文字不出現「詐騙」（既有 165 那句除外）', () => {
